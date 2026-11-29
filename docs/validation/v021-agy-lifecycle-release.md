@@ -45,3 +45,8 @@
 - 隔离 `-I` 冻结包测试：`wx-clawbot --version == 0.2.1`，`wx_clawbot.release verify` 通过，`test_antigravity_acp.py` + `test_antigravity_manager.py`（17/17）与 `test_multi_agent.py`（12/12）全部通过。
 - 隐私扫描：全量 diff 与新增文件扫描私人路径、邮箱与 OAuth token 模式，结果 0 处匹配（`PRIVACY_CLEAN`）。
 
+### 2. Git 正式发布与本机切换结果（2026-11-30 00:28 北京时间）
+- **Git 发布与远端核验**：发布提交 `437e6dce37f5a26e8049a6be72a830b0c345d3d8`（`437e6dc`）已在 `dev` 提交、`main` 正常快进合并，并在 `main` 上创建固定 annotated tag `v0.2.1`（标签对象 `b88c5892e426e1b4a223c88a0c80bb1e9edda55e`，解引用至 `437e6dce37f5a26e8049a6be72a830b0c345d3d8`）；双分支与 `v0.2.1` 原子推送至 `origin` 后经 `git ls-remote` 独立核验一致，既有历史 tag 未移动。
+- **一致性备份**：正常停服（`last_exit_code == 0`）并确认 `stopped` 与 `consumer_busy: false` 后，通过 SQLite `Connection.backup` 完成 13 表一致性备份（`schema 6`、`PRAGMA integrity_check=ok`、`foreign_key_check` 0 异常，161 条任务、900 条 Outbox、77 条已释放占用），同步备份私有配置、凭据、`native-controls/` 与原 `local.wx-clawbot.plist`（目录 `0700` / 文件 `0600`）。
+- **正式制品切换与零进程复核**：将同一已验冻结包安装至全新独立非 editable 目录 `0.2.1-45f3d49219f6`（`source_sha256: 5db3be043f68...`、`wheel_sha256: 45f3d49219f6...`、`lock_sha256: 0bea01a999e4...`），原子更新 `local.wx-clawbot.plist` 并经 `plutil -lint` 校验后 `bootout`/`bootstrap`；**1.321 秒**恢复运行（PID `86618`、`cli --version == 0.2.1`、`managed.json` 源码摘要与冻结 manifest 精确一致），`antigravity` 进入 **`standby`**，实查 `pgrep -fl "agy acp --stdio"` 为 **0 进程**（旧常驻子进程已彻底消除）；12 项注册项目、161 条历史任务（含 2 条历史 `unknown` 未重放）、900 条 Outbox 与 77 条占用全部完整保持。
+
