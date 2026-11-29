@@ -4,6 +4,8 @@
 
 ## 当前阶段
 
+Antigravity（`agy acp --stdio`）零常驻待机与按需空闲回收已开发完成并定版 **`0.2.1`**（待完成冻结制品构建、Git 正式发布与本机切换）：新增 `agents/antigravity_manager.py`，实现启动零进程 `standby`、并发单飞按需拉起、5 分钟空闲自动回收（`WX_CLAWBOT_AGY_IDLE_TTL` 可调）、40 分钟软上限安全间隙自动轮换（`WX_CLAWBOT_AGY_MAX_LIFETIME` 可调）与 `/agy restart` 显式回收，杜绝 `agy` 长驻子进程在 55 分钟 OAuth 续期时覆写 macOS Keychain 账号；活跃 turn、排队任务与待处理审批绝不误杀，按需唤醒或 `session/resume` 失败干净标 `failed` 不误锁 `unknown`。离线 1072 项全量门禁与本机 `agy 1.5.20` 隔离 7 步真机自测（零进程待机、3.153 秒冷启、2.582 秒重启恢复且记忆 100% 无损、临时 `/model set` 不跨进程持久化核实、空闲与手动回收真实退出）全部通过。[验证与发布归档](docs/validation/v021-agy-lifecycle-release.md)。
+
 V020 多 Agent 架构全面加固与 Antigravity（`agy acp`）完整兼容已随 **`0.2.0`** 正式交付并本机加载：8 项架构与项目负责人审查问题 100% 闭环（`admission-release` 支持 Antigravity `unknown` 占用审计解锁、`agy` `/model set` 接入 `ControlJournal`、`watch_agy()` 断连清 `catalog.sessions`、支持纯 `agy` 无 Codex 独立启动、死代码清理与 `antigravity_codec`/`registry` 策略收口、全量跨文档与 F01–F03 架构 SVG 重渲染视觉核验）。正式冻结包 1064 项／57.50 秒及全部必需检查、本机 `agy 1.5.14` 隔离 9 步自测与本人微信复测通过；功能提交 `d87587e`、`main` 快进、固定 annotated `v0.2.0`、双分支／标签原子推送及独立远端核验通过；本机同一正式独立制品 `0.2.0-d7356c74be88` 在 13 表一致性备份后 1.307 秒恢复 `native`/`antigravity` ready（PID `79593`），12 项注册项目与旧数据完整保持（SQLite schema 6 / 路由快照 version 2）。[施工清单](goals/20261123-2225-v020-multi-agent-hardening-and-release.md)、[发布与运行](docs/validation/v020-multi-agent-release.md)。
 
 Codex 原生版本基线向前自适应已随 0.1.17 正式交付并本机加载：支持 SemVer 向前自适应门禁（兼容放行 0.170.0+ 等静默升级版本并自适应高级特性，支持 WX_CLAWBOT_STRICT_NATIVE_VERSIONS 严格模式）。正式冻结包 1041 项／52.829 秒及必需检查全部通过；新增针对性单测覆盖版本自适应与严格模式。功能提交、main 快进、固定 annotated v0.1.17、双分支／标签原子推送及独立远端核验通过。本机同一正式 wheel 恢复 host／native ready，旧数据、当前设置与其他原生进程保护通过。[发布与运行](docs/validation/codex-forward-compatibility-release.md)。
@@ -76,6 +78,8 @@ DOC01 文档整理已验收交付：标准 PRD、五类实际渲染／视觉检�
 
 ## 最近完成
 
+- 2026-11-30 00:23 `0.2.1` Antigravity（`agy acp --stdio`）零常驻待机与按需空闲回收开发完成：新增 `agents/antigravity_manager.py`，实现启动零进程 `standby`、并发单飞拉起、空闲 5 分钟自动回收、40 分钟软上限安全间隙轮换、`/agy restart` 显式回收、`prepare_session()` 唤醒失败干净标 `failed` 不误锁 `unknown`，同步 `/status`/`/agy status`、状态白名单与受影响文档；离线 1072 项全量门禁与本机 `agy 1.5.20` 隔离 7 步真机自测通过，准备冻结制品构建、Git 发布与本机切换。[验证归档](docs/validation/v021-agy-lifecycle-release.md)。
+
 - 2026-11-23 23:20 `0.2.0` 标准收尾完成：功能提交 `d87587e` 已在 `dev` 提交、`main` 快进合并并固定 annotated tag `v0.2.0`（`6422db13`），双分支与标签原子推送至 `origin` 并独立核验一致；本机托管 `local.wx-clawbot` 正常停服并完成 13 表一致性备份后，切换至同一冻结制品 `0.2.0-d7356c74be88`（`source e11a11fb294a` / `wheel d7356c74be88`），1.307 秒恢复 `native`/`antigravity` ready（PID `79593`），12 注册项、161 条任务（2 条历史 `unknown`）及 894 条 Outbox 保持完整。[发布与运行](docs/validation/v020-multi-agent-release.md)。
 
 - 2026-11-23 22:45 V020 多 Agent 架构全面加固与 `0.2.0` 施工完成（`G00`–`G06`）：全部 8 项审查问题闭环（`admission-release` 支持 Antigravity `unknown` 占用审计解锁、`agy` `/model set` 接入 `ControlJournal`、`watch_agy()` 断连清 `catalog.sessions`、支持纯 `agy` 无 `codex_home` 独立启动与 `doctor` 判定、清理死代码 `agent_label()` 与 `list_all_sessions()`、拆分 `agents/antigravity_codec.py` 与 `agents/registry.py`、同步全量专题文档并重渲染视觉检查 F01–F03 SVG、版本号推进至 `0.2.0` 并产出交付归档）；未提交、未推送、未切换正式生产制品。[施工清单](goals/20261123-2225-v020-multi-agent-hardening-and-release.md)、[验证归档](docs/validation/v020-multi-agent-release.md)。
@@ -114,9 +118,9 @@ DOC01 文档整理已验收交付：标准 PRD、五类实际渲染／视觉检�
 
 - 2026-11-14 10:16 目标摘要去重补修：本人微信截图复现项目别名／目录名重复，共用渲染仅在两者完全相等时省略目录名，保留不同名称、短号和准确路由。新冻结候选已验，运行中任务及占用保持，不切换／热改在用版本。[记录](docs/validation/codex-0169.md)。
 
-- 2026-11-14 10:00 NCM01 功能闭环及展示候选：0.169.0 本人手机／桌面／busy、原设置和双自有标签清理核对完成；默认状态去技术明细、模型分组及常用回执中文化实现并临时加载。新制品 931 项及本地窄屏预览通过，新版微信排版仍待，不完成 Goal，不正式发行。[记录](docs/validation/codex-0169.md)。
-
 ## 最近验证
+
+- 2026-11-30 00:23 `0.2.1` 离线全量门禁与本机 `agy 1.5.20` 隔离真机自测通过：离线 `scripts/check.py` 全通过（1072 项单测、compileall、pip check、git diff --check、documents）；本机 `agy 1.5.20` 隔离 7 步自测验证启动 0 进程 `standby`、冷启 3.153 秒、空闲回收旧 PID 真实退出、待机 `/sessions` 不唤醒、重启唤醒 2.582 秒且 `session/resume` 准确回忆验证码（同时实测临时 `/model set` 不跨进程持久化）、`/agy restart` 回收与幂等全部通过。[归档](docs/validation/v021-agy-lifecycle-release.md)。
 
 - 2026-11-23 23:20 `0.2.0` 正式发布与本机部署复核：独立核对 `origin/dev`、`origin/main` 与 `origin/refs/tags/v0.2.0^{}` 均为 `d87587e`，既有 tag 未动；停服后 13 表一致性备份（`integrity_check=ok`、外键 0 异常）通过；切换 `0.2.0-d7356c74be88` 后 1.307 秒就绪（PID `79593`、`cli --version == 0.2.0`、`managed.json` 源码摘要与冻结 manifest 精确一致、`native`/`antigravity` ready），12 注册项、161 条任务及 894 条 Outbox 完整保持。[发布与运行](docs/validation/v020-multi-agent-release.md)。
 
@@ -155,5 +159,3 @@ DOC01 文档整理已验收交付：标准 PRD、五类实际渲染／视觉检�
 - 2026-11-14 22:13 维护切换实测：实际 argv／cwd／manifest、逐文件摘要／渲染子进程、host／native ready、旧行与冻结回执、控制／配置及原选择独立复验通过；旧进程 exit 0、13 表完整性／外键备份通过，无数据库恢复覆盖。文档／diff 及公开文件／可达历史／制品对照 3633 个私有值的审计通过，产品包保持既有 934 项验证结果。[证据](docs/validation/maintenance-deployment.json)。
 
 - 2026-11-14 21:44 同一冻结维护候选 934 项／47.460 秒及编译／依赖／文档／diff 通过；真实原生 0.169.0 两启动 turn 完成、两归档各一次、零额外输入／微信消息，独立核验自有终端关闭与线程未加载。首轮脚本格式检查失败保留，未重建或重放；配置保护通过。[记录](docs/validation/native-settings-lifecycle.md)。
-
-- 2026-11-14 20:51 残留修正工作树：933 项／47.271 秒及编译／依赖／文档／diff 通过，零失败／错误／跳过；阶段计数与历史范围、所有相对链接、开发版本元数据及运行制品完整性通过。当前正式 0.1.12 服务保持，未执行真实原生写入或微信测试。[记录](docs/validation/native-controls-release.md)。

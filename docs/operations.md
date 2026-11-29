@@ -43,7 +43,8 @@ PRJ01 双端项目管理已随 0.1.11 正式部署，发布当次原业务注册
 | consumer_unverified | 有消费者但实例来源不足，不能假报健康 |
 | host ready | iTerm2 连接可用；Codex 可见创建仍需准确握手 |
 | native ready | Codex 原生连接可用；每个新任务仍核验目标 |
-| antigravity ready | Antigravity ACP 子进程可用；与 Codex 独立升降级 |
+| antigravity standby | Antigravity 已启用且处于零进程待机态（0.2.1 起）；当前无 `agy acp --stdio` 存活，可安全在终端切换 `agy` 账号，下次使用自动按需唤醒 |
+| antigravity ready | Antigravity ACP 子进程运行中；空闲 5 分钟自动回收到 `standby`，连续运行 40 分钟于安全间隙自动轮换，亦可随时通过 `/agy restart` 在空闲时手动回收 |
 | stopped | 桥接消费者空闲；原生任务可能继续 |
 
 重启先恢复微信入口，再复验依赖和持久化选择；旧数字列表失效，旧同步／异步待答入口按恢复规则失效。原生换代或缺身份不能自动恢复选择，unknown 不重放。

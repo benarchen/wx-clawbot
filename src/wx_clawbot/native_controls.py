@@ -11,6 +11,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from .agents.rpc import RpcError
+from .agents.antigravity_manager import AntigravityBusyError
 from .commands import CommandError, MODEL_ID
 from .output import RESULT_LIMIT, inline_literal as literal, bold_literal, markdown_literal, target_description
 from .admission import repository_key
@@ -292,6 +293,24 @@ class NativeControls:
             raise CommandError('当前为 Antigravity 会话，不支持 Codex 专属的 /fast 开关。')
         if command.name == 'codex':
             raise CommandError('当前选中的是 Antigravity 会话，请使用 /agy status 或 /agent status 查看状态。')
+        if command.name == 'agy' and command.argument == 'restart':
+            if agy is None or not hasattr(agy, 'recycle'):
+                raise CommandError('当前 Antigravity 运行时不支持独立子进程回收。')
+            async with engine.admission_gate:
+                try:
+                    result = await agy.recycle(reason='manual_restart')
+                except AntigravityBusyError as exc:
+                    raise CommandError(str(exc) + '请等待任务结束或先用 /stop。') from None
+            if result.get('recycled'):
+                return (
+                    '**已回收 Antigravity 子进程**\n\n'
+                    '后台 `agy acp --stdio` 已平滑退出并进入待机状态（0 进程）。\n\n'
+                    '现在可安全在终端切换 `agy` 账号；下次使用 `agy` 时将自动按需启动并无损续接会话上下文（临时 `/model set` 覆盖将恢复为当前账号默认）。'
+                )
+            return (
+                '**Antigravity 已处于待机状态**\n\n'
+                '当前无运行中的 `agy acp --stdio` 子进程，可直接安全切换 `agy` 账号。'
+            )
         if command.name == 'model' and command.argument == 'list':
             session_id = None
             if target is not None and target.agent == 'antigravity':
@@ -300,7 +319,11 @@ class NativeControls:
             try:
                 models = agy.model_catalog(session_id)
             except ValueError:
-                raise CommandError('请先通过 `/cd <项目> agy` 或 `/focus` 选择一个 Antigravity 会话再查看模型目录。') from None
+                if session_id is not None and target is not None and hasattr(agy, 'prepare_session'):
+                    await agy.prepare_session(session_id, target.cwd)
+                    models = agy.model_catalog(session_id)
+                else:
+                    raise CommandError('请先通过 `/cd <项目> agy` 或 `/focus` 选择一个 Antigravity 会话再查看模型目录。') from None
             validate()
             lines = ['**Antigravity 可用模型 · ' + str(len(models)) + ' 个**']
             for item in models.values():
@@ -349,6 +372,12 @@ class NativeControls:
             if isinstance(usage, dict) and type(usage.get('used')) is int and type(usage.get('size')) is int and usage['size'] > 0:
                 pct = round(usage['used'] * 100 / usage['size'], 1)
                 lines.append(f"上下文占用：{usage['used']} / {usage['size']}（{pct}%）")
+            if hasattr(agy, 'status_snapshot'):
+                snap = agy.status_snapshot()
+                idle_mins = max(1, int(round(snap['idle_ttl_seconds'] / 60)))
+                max_mins = max(1, int(round(snap['max_lifetime_seconds'] / 60)))
+                up_mins = int((snap['uptime_seconds'] or 0) // 60)
+                lines.append(f"子进程：运行中（已存活 {up_mins} 分钟 · 空闲 {idle_mins} 分钟回收 / {max_mins} 分钟轮换）")
             lines.append(handoff_block('antigravity', thread))
         lines.append('查询时间：' + beijing_time() + '（北京时间）')
         if command.name == 'model':

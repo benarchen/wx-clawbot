@@ -62,7 +62,7 @@ flowchart TB
 
 [查看独立 SVG](diagrams/architecture-F02.svg)。派生图只从下方 Mermaid 重新生成，不单独维护事实。
 
-范围：运行结构；其中 PRJ01 项目管理 IPC 自 0.1.11 提供，Antigravity ACP 独立协程自 0.2.0 正式纳入。开发检出不进入生产导入路径；launchd 只托管本项目，Codex daemon／iTerm2 的生命周期由用户及其原生机制管理，`agy acp` 由桥接子进程守护并在断连时独立重连。
+范围：运行结构；其中 PRJ01 项目管理 IPC 自 0.1.11 提供，Antigravity ACP 独立协程自 0.2.0 正式纳入，0.2.1 升级为 `AntigravityManager` 零常驻待机与按需生命周期托管。开发检出不进入生产导入路径；launchd 只托管本项目，Codex daemon／iTerm2 的生命周期由用户及其原生机制管理，`agy acp --stdio` 启动处于 `standby`（0 进程），收到请求时按需单飞拉起并在空闲 5 分钟后自动回收、连续运行 40 分钟于安全间隙自动轮换，崩溃时独立清理且不重放未知任务。
 
 ```mermaid
 flowchart TB
@@ -91,7 +91,7 @@ flowchart TB
   dev["开发检出与开发 venv"] -.->|"离线构建与验收"| release
 ```
 
-`managed.py` 在同一进程调用 CLI 的 serve 入口并管理日志，不另建服务进程或微信消费者；`ForegroundInstance`／消费者锁核对实例。直接前台 serve 不经过 managed 日志入口。SQLite 工作线程和 HTTPS 工作线程不等于额外常驻服务。Codex 可见 launcher 的进程回执证明创建来源，后续 `exec` 运行原生 TUI；不托管或自动重启该 TUI。`agy acp --stdio` 由 `watch_agy()` 独立管理，不阻塞微信通道或 Codex 后端。
+`managed.py` 在同一进程调用 CLI 的 serve 入口并管理日志，不另建服务进程或微信消费者；`ForegroundInstance`／消费者锁核对实例。直接前台 serve 不经过 managed 日志入口。SQLite 工作线程和 HTTPS 工作线程不等于额外常驻服务。Codex 可见 launcher 的进程回执证明创建来源，后续 `exec` 运行原生 TUI；不托管或自动重启该 TUI。`agy acp --stdio` 由 `watch_agy()` 经 `AntigravityManager` 按需管理（默认待机 0 进程、空闲 5 分钟自动回收、40 分钟安全间隙轮换），不阻塞微信通道或 Codex 后端。
 
 ### F03：模块协作
 
@@ -134,7 +134,7 @@ flowchart TB
 | PRJ01 注册管理 | `project_registry.py`、`project_control.py` | 单份配置、准确实例、同 UID IPC；保留 `default_agent`；不创建业务目录，不绕过占用保护 |
 | 发现／身份／订阅 | `catalog.py`、`sessions.py`、`subscriptions.py` | 不读页脚，不 resume notLoaded；`agy` 仅列活跃会话并过滤 `.tmp` |
 | 可见宿主 | `hosts/lifecycle.py`、`hosts/visible.py`、`launcher.py` | 仅用于 Codex；自有启动意图至多一次，不清理用户资源 |
-| 多 Agent 适配 | `agents/base.py`、`registry.py`、`codex.py`、`rpc.py`、`queue.py`、`antigravity.py`、`antigravity_codec.py`、`acp_rpc.py` | 校验真实运行时与能力门禁；绝不传 `--dangerously-skip-permissions` |
+| 多 Agent 适配 | `agents/base.py`、`registry.py`、`codex.py`、`rpc.py`、`queue.py`、`antigravity.py`、`antigravity_codec.py`、`antigravity_manager.py`、`acp_rpc.py` | 校验真实运行时与能力门禁；`agy` 默认待机按需单飞拉起与空闲回收；绝不传 `--dangerously-skip-permissions` |
 | 原生与模型控制 | `native_controls.py`、`control_journal.py` | 当前运行时设置为权威；双后端写均落盘意图、不重放；`/fast` 仅 Codex |
 | 执行／准入／恢复 | `execution.py`、`execution_control.py`、`admission.py`、`admission_recovery.py`、`admission_ops.py` | 跨 Agent 共享仓库占用锁，unknown 不重放；`admission-release` 支持双后端审计解锁 |
 | 交互 | `interactions.py`、`async_questions.py` | 同步一次性裁决（Codex 审批／追问与 ACP `session/request_permission`）与异步补充分开，不擅自授权 |
@@ -259,7 +259,7 @@ sequenceDiagram
 
 ## 8. Codex 适配与未来扩展
 
-`AgentAdapter` 与 `Capabilities` 定义多 Agent 能力边界，实际字段见[开发契约](development-contracts.md)。0.2.0 起已正式并行支持 Codex（`agents/codex.py`）与 Antigravity（`agents/antigravity.py`、`agents/antigravity_codec.py`、`agents/acp_rpc.py`），并通过 `agents/registry.py` 收口后端标签、运行态文案、受管会话键、电脑接手代码块及控制命令解析策略。后端特有能力（如 Codex 原生队列／账号额度／Fast 档位、Antigravity ACP 单会话串行／闲置 24 小时内存句柄回收）各自封装在具体实现中，不支持的能力通过 `Capabilities` 门禁明确拒绝，不承诺跨 Agent 历史互通。
+`AgentAdapter` 与 `Capabilities` 定义多 Agent 能力边界，实际字段见[开发契约](development-contracts.md)。0.2.0 起已正式并行支持 Codex（`agents/codex.py`）与 Antigravity（`agents/antigravity.py`、`agents/antigravity_codec.py`、`agents/acp_rpc.py`），并通过 `agents/registry.py` 收口后端标签、运行态文案、受管会话键、电脑接手代码块及控制命令解析策略；0.2.1 新增 `agents/antigravity_manager.py` 收口 `agy acp --stdio` 的零常驻待机、并发单飞唤醒、5 分钟空闲回收、40 分钟安全间隙轮换与显式回收。后端特有能力（如 Codex 原生队列／账号额度／Fast 档位、Antigravity ACP 单会话串行／闲置 24 小时逻辑会话清理／进程空闲回收）各自封装在具体实现中，不支持的能力通过 `Capabilities` 门禁明确拒绝，不承诺跨 Agent 历史互通。
 
 ## 9. 调度、执行状态与交互
 

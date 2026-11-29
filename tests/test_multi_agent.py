@@ -217,6 +217,7 @@ class MultiAgentTests(RuntimeFixture):
         self.assertEqual((new_default.name, new_default.argument, new_default.agent), ("new", "普通标题", None))
 
         self.assertEqual(parse_command("/agy status").name, "agy")
+        self.assertEqual(parse_command("/agy restart").argument, "restart")
         self.assertEqual(parse_command("/agent status").name, "agent")
         with self.assertRaises(CommandError):
             parse_command("/agy other")
@@ -728,6 +729,13 @@ class MultiAgentTests(RuntimeFixture):
                     res = copy.deepcopy(FIXTURE["session_new_result"])
                     res["sessionId"] = params.get("sessionId") or "agy-sess-1"
                     proc.send({"jsonrpc": "2.0", "id": req_id, "result": res})
+                elif method == "session/prompt":
+                    sid = params["sessionId"]
+                    proc.send({"jsonrpc": "2.0", "method": "session/update", "params": {
+                        "sessionId": sid,
+                        "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "RECOVERED_OK"}},
+                    }})
+                    proc.send({"jsonrpc": "2.0", "id": req_id, "result": {"stopReason": "end_turn"}})
 
             proc = FakeAcpServerProcess(handler=handle)
 
@@ -746,14 +754,18 @@ class MultiAgentTests(RuntimeFixture):
             run_task = asyncio.create_task(runtime.run())
             try:
                 for _ in range(40):
-                    if runtime.agy_state == "ready":
+                    if runtime.agy_state == "standby":
                         break
                     await asyncio.sleep(0.05)
-                self.assertEqual(runtime.agy_state, "ready")
+                # Startup stays in standby with 0 spawned subprocesses
+                self.assertEqual(runtime.agy_state, "standby")
+                self.assertEqual(connect_calls, 0)
                 self.assertEqual(runtime.native_state, "unavailable")
 
-                # Focus an agy session and register an ACP approval broker
+                # Focus an agy session -> spawns on demand and transitions to ready
                 await self.send_wx(runtime.controller, "/cd wx-clawbot agy")
+                self.assertEqual(connect_calls, 1)
+                self.assertEqual(runtime.agy_state, "ready")
                 saved_sid = runtime.controller.routes.target.session_id
                 broker = InteractionBroker(procs[0][0].rpc, "agy-sess-1")
                 broker.register({
@@ -764,7 +776,7 @@ class MultiAgentTests(RuntimeFixture):
                 runtime.controller.engine.brokers["agy-sess-1"] = broker
                 self.assertTrue(any(s.target.agent == "antigravity" for s in runtime.controller.catalog.sessions.values()))
 
-                # Simulate ACP subprocess crash!
+                # Simulate ACP subprocess crash -> cleans catalog & brokers, then returns to standby
                 procs[0][1].crash()
                 for _ in range(40):
                     if not broker.connected and runtime.agy_state == "unavailable":
@@ -773,15 +785,28 @@ class MultiAgentTests(RuntimeFixture):
                 self.assertFalse(broker.connected)
                 self.assertFalse(any(s.target.agent == "antigravity" for s in runtime.controller.catalog.sessions.values()))
 
-                # Clear target to verify reconnect triggers restore_agy_target() cleanly
+                # Clear target to verify recovery restores focus logically in standby without auto-spawning
                 runtime.controller.routes.target = None
                 for _ in range(60):
-                    if connect_calls >= 2 and runtime.agy_state == "ready" and runtime.controller.routes.target is not None:
+                    if runtime.agy_state == "standby" and runtime.controller.routes.target is not None:
                         break
                     await asyncio.sleep(0.05)
-                self.assertGreaterEqual(connect_calls, 2)
+                self.assertEqual(connect_calls, 1)
+                self.assertEqual(runtime.agy_state, "standby")
                 self.assertIsNotNone(runtime.controller.routes.target)
                 self.assertEqual(runtime.controller.routes.target.session_id, saved_sid)
+
+                # Next ordinary message wakes a fresh subprocess on demand and resumes the same session
+                await self.send_wx(runtime.controller, "AFTER_CRASH_MSG")
+                for _ in range(60):
+                    texts = await self.latest_outbox()
+                    if any("RECOVERED_OK" in t for t in texts):
+                        break
+                    await asyncio.sleep(0.05)
+                self.assertEqual(connect_calls, 2)
+                self.assertEqual(runtime.agy_state, "ready")
+                texts = await self.latest_outbox()
+                self.assertTrue(any("RECOVERED_OK" in t for t in texts))
             finally:
                 watch_task.cancel()
                 run_task.cancel()

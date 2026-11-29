@@ -24,7 +24,7 @@ LOG_LIMIT = 1024 * 1024
 LOG_BACKUPS = 3
 STATUSES = {"foreground_ready", "capabilities", "receive_disconnected", "failed", "stopped", "upgrade_required",
             "native_unavailable", "agy_unavailable"}
-STATES = {"not_running", "connecting", "verifying", "ready", "unavailable", "stopped"}
+STATES = {"not_running", "connecting", "verifying", "standby", "ready", "unavailable", "stopped"}
 
 
 def source_digest():

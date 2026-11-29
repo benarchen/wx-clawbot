@@ -137,7 +137,7 @@ def status(root):
             value = components.get(name, {})
             state = value.get("state")
             phase = value.get("phase")
-            allowed = {"not_running", "connecting", "verifying", "ready", "unavailable", "stopped"}
+            allowed = {"not_running", "connecting", "verifying", "standby", "ready", "unavailable", "stopped"}
             report["components"][name] = {"state": state if state in allowed else "unknown"}
             if name == "host" and phase in allowed | {"launch", "authentication", "discover", "changed", "rpc", "reader", "process", "connect"}:
                 report["components"][name]["phase"] = phase

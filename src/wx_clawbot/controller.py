@@ -40,7 +40,7 @@ HELP = ("**项目与会话**\n\n"
         "`/model set <模型名称> [推理强度]`：设置模型及推理，省略用模型默认。\n\n"
         "`/fast`：查看 Fast 开关与支持情况。\n\n"
         "`/fast on`、`/fast off`：开启或关闭 Codex Fast。\n\n"
-        "`/codex status`、`/agy status`、`/agent status`：查看会话设置与状态。\n\n"
+        "`/codex status`、`/agy status`、`/agy restart`、`/agent status`：查看状态或回收空闲 agy 进程。\n\n"
         "思考等级控制模型思考投入；Fast 为快速模式设置。\n\n"
         "修改仅作用于选中会话，忙碌时拒绝；桌面并发可能影响排队任务。Fast 仅确认设置。\n\n"
         "**任务控制**\n\n"
@@ -94,6 +94,7 @@ class Controller:
         self.native_ready = True
         self.native_generation = 0
         self.agy_enabled = False
+        self.agy_state = "unavailable"
         self.agy_ready = False
         self.agy_generation = 0
         self.operations = set()
@@ -137,7 +138,8 @@ class Controller:
         if command.name in {"focus", "attach", "send"}:
             target = self.routes.select(command.index, snapshot=snapshot)
         if command.name in NATIVE_CONTROLS:
-            if command.name == "model" and command.argument == "list":
+            if ((command.name == "model" and command.argument == "list")
+                    or (command.name == "agy" and command.argument == "restart")):
                 if not self.selection_pending:
                     target = self.routes.target
             else:
@@ -218,6 +220,8 @@ class Controller:
         agent_kind = None
         if dispatch is not None:
             agent_kind = dispatch.target.agent
+        elif command.name == "agy" and command.argument == "restart":
+            agent_kind = "antigravity"
         elif command.name in NATIVE_CONTROLS and command.agent is not None:
             agent_kind = command.agent
         elif target is not None:
@@ -246,9 +250,27 @@ class Controller:
             if name in {"status", "stop", "approve", "deny", "answer"}:
                 text = await self.engine.control(command)
                 if name == "status" and self.host is not None:
-                    agy_line = (f"Antigravity 运行时：{'可用' if self.agy_ready else '未就绪'}\n"
-                                if self.agy_enabled or self.agy_ready or (hasattr(self.catalog, "extra_agents") and "antigravity" in self.catalog.extra_agents)
-                                else "")
+                    agy_backend = self.catalog.backend_for("antigravity") if hasattr(self.catalog, "backend_for") else None
+                    agy_present = (self.agy_enabled or self.agy_ready
+                                   or (hasattr(self.catalog, "extra_agents") and "antigravity" in self.catalog.extra_agents))
+                    if agy_present:
+                        state = (agy_backend.process_state if agy_backend is not None and hasattr(agy_backend, "process_state")
+                                 else self.agy_state)
+                        if not self.agy_ready:
+                            agy_desc = "未就绪"
+                        elif state == "standby":
+                            agy_desc = "待机（按需启动，0 进程）"
+                        elif state == "connecting":
+                            agy_desc = "正在按需启动"
+                        elif state == "ready" and agy_backend is not None and hasattr(agy_backend, "process_uptime_seconds"):
+                            uptime = agy_backend.process_uptime_seconds
+                            mins = int(uptime // 60) if uptime is not None else 0
+                            agy_desc = f"运行中（已存活 {mins} 分钟）"
+                        else:
+                            agy_desc = "可用"
+                        agy_line = f"Antigravity 运行时：{agy_desc}\n"
+                    else:
+                        agy_line = ""
                     text = (f"宿主：{self.host.state}（{self.host.phase}）\n"
                             f"原生运行时：{'可用' if self.native_ready else '未就绪'}\n" + agy_line + text)
             elif name == "projects":
@@ -568,11 +590,18 @@ class Controller:
                 try:
                     saved_cwd = Path(saved_target["cwd"]).resolve(strict=True)
                     if self.catalog.project_for(saved_cwd) is not None:
-                        await agy.resume_session(
-                            saved_target["thread_id"],
-                            saved_cwd,
-                            managed=(saved_target.get("origin") == "managed"),
-                        )
+                        if hasattr(agy, "register_restored_session"):
+                            agy.register_restored_session(
+                                saved_target["thread_id"],
+                                saved_cwd,
+                                managed=(saved_target.get("origin") == "managed"),
+                            )
+                        else:
+                            await agy.resume_session(
+                                saved_target["thread_id"],
+                                saved_cwd,
+                                managed=(saved_target.get("origin") == "managed"),
+                            )
                 except (OSError, ValueError, RpcError, TimeoutError):
                     pass
         await self._refresh()
@@ -706,11 +735,18 @@ class Controller:
             if project is None or project.alias != saved_target.get("project_alias"):
                 return False
             try:
-                await agy.resume_session(
-                    saved_target["thread_id"],
-                    saved_cwd,
-                    managed=(saved_target.get("origin") == "managed"),
-                )
+                if hasattr(agy, "register_restored_session"):
+                    agy.register_restored_session(
+                        saved_target["thread_id"],
+                        saved_cwd,
+                        managed=(saved_target.get("origin") == "managed"),
+                    )
+                else:
+                    await agy.resume_session(
+                        saved_target["thread_id"],
+                        saved_cwd,
+                        managed=(saved_target.get("origin") == "managed"),
+                    )
                 await self.catalog.discover()
             except (OSError, ValueError, RpcError, DiscoveryUnavailable, TimeoutError):
                 return False

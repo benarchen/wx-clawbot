@@ -85,7 +85,9 @@ def parse_command(value: str) -> Command:
             return Command(name, argument=argument or "get")
         if name in {"codex", "agy", "agent"} and argument == "status":
             return Command(name, argument=argument)
-        raise CommandError("用法：/fast、/fast on、/fast off、/codex status、/agy status 或 /agent status；帮助请用 /help。")
+        if name == "agy" and argument == "restart":
+            return Command(name, argument=argument)
+        raise CommandError("用法：/fast、/fast on、/fast off、/codex status、/agy status、/agy restart 或 /agent status；帮助请用 /help。")
     if name == "project":
         parse_project(argument)
         return Command(name, argument=argument)

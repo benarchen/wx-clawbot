@@ -5,6 +5,7 @@ import hashlib
 from pathlib import Path
 
 from .agents.antigravity import AntigravityConnection
+from .agents.antigravity_manager import AntigravityManager
 from .agents.base import Capabilities
 from .agents.codex import CodexConnection
 from .agents.rpc import ConnectionLost
@@ -112,6 +113,7 @@ class BridgeRuntime:
                                 default_agent=self.default_agent)
         controller.native_ready = False
         controller.agy_enabled = self.agy_executable is not None
+        controller.agy_state = self.agy_state
         controller.agy_ready = bool(self.agy_agent is not None and self.agy_agent.runtime_identity is not None)
         controller.agy_generation = self.agy_generation
         controller.engine = Execution(controller) if controller.agy_ready else OfflineExecution(controller)
@@ -186,69 +188,161 @@ class BridgeRuntime:
             result["antigravity"] = {"state": self.agy_state, "generation": self.agy_generation}
         return result
 
+    def _agy_has_pending_approvals(self) -> bool:
+        engine = getattr(self.controller, "engine", None)
+        if not isinstance(engine, Execution):
+            return False
+        for broker in engine.brokers.values():
+            for record in broker.records.values():
+                if record.method == ACP_APPROVAL and record.state not in {"resolved", "stale"}:
+                    return True
+        return False
+
+    async def _agy_is_busy(self) -> bool:
+        controller = self.controller
+        if controller.selection_pending > 0:
+            return True
+        if any(getattr(t, "agent", "codex") == "antigravity" for t in controller.task_reservations.values()):
+            return True
+        engine = getattr(controller, "engine", None)
+        if isinstance(engine, Execution):
+            if self._agy_has_pending_approvals():
+                return True
+            agy = self.agy_agent
+            agy_sessions = getattr(agy, "_sessions", {}) if agy is not None else {}
+            if any(tid in agy_sessions for tid in engine.inflight):
+                return True
+            if any(tid in agy_sessions for tid, _ in engine.turn_tasks):
+                return True
+        active = await self.state.tasks(active_only=True)
+        for task in active:
+            if task["target"].get("agent") == "antigravity" and task["state"] in {
+                "received", "prepared", "dispatching", "queued", "running", "waiting_interaction", "stopping",
+            }:
+                return True
+        return False
+
+    def _on_agy_state_change(self, state: str) -> None:
+        self.agy_state = state
+        controller = self.controller
+        if controller is not None:
+            controller.agy_state = state
+            controller.agy_ready = bool(
+                self.agy_agent is not None and state in {"standby", "connecting", "ready"}
+            )
+        if self.emit:
+            self.emit({"status": "capabilities", **self.report()})
+
+    async def _on_agy_unexpected_disconnect(self, error_type: str) -> None:
+        if self.emit:
+            self.emit({"status": "agy_unavailable", "error_type": error_type})
+        async with self.transition:
+            self.agy_state = "unavailable"
+            self.agy_generation += 1
+            self.controller.agy_state = "unavailable"
+            self.controller.agy_ready = False
+            self.controller.agy_generation = self.agy_generation
+            self.controller.catalog.sessions = {
+                k: s for k, s in self.controller.catalog.sessions.items()
+                if s.target.agent != "antigravity"
+            }
+            if isinstance(self.controller.engine, Execution):
+                for broker in list(self.controller.engine.brokers.values()):
+                    if any(r.method == ACP_APPROVAL for r in broker.records.values()):
+                        broker.disconnect()
+            await self.state.native_disconnected(agent="antigravity")
+        if self.emit:
+            self.emit({"status": "capabilities", **self.report()})
+        self._agy_recover_event.set()
+
     async def watch_agy(self):
         if self.agy_executable is None:
             return
-        delay = 1
-        while True:
-            agy = None
+        self._agy_recover_event = asyncio.Event()
+
+        async def connect_agy(executable):
+            return await AntigravityConnection.connect(executable)
+
+        manager = AntigravityManager(
+            self.agy_executable,
+            connect=connect_agy,
+            is_busy=self._agy_is_busy,
+            has_pending_approvals=self._agy_has_pending_approvals,
+            on_state_change=self._on_agy_state_change,
+            on_unexpected_disconnect=self._on_agy_unexpected_disconnect,
+        )
+        try:
+            self.agy_generation += 1
+            self.agy_state = "standby"
+            async with self.transition:
+                self.agy_agent = manager
+                self.controller.catalog.extra_agents["antigravity"] = manager
+                self.controller.agy_enabled = True
+                self.controller.agy_state = "standby"
+                self.controller.agy_ready = True
+                self.controller.agy_generation = self.agy_generation
+                if isinstance(self.controller.engine, OfflineExecution):
+                    await self._stop_agy_engine()
+                    self.controller.engine = Execution(self.controller)
+                    self._start_agy_engine(self.controller)
             try:
-                self.agy_state = "connecting"
-                agy = await AntigravityConnection.connect(self.agy_executable)
-                self.agy_generation += 1
-                self.agy_state = "ready"
-                async with self.transition:
-                    self.agy_agent = agy
-                    self.controller.catalog.extra_agents["antigravity"] = agy
-                    self.controller.agy_enabled = True
-                    self.controller.agy_ready = True
-                    self.controller.agy_generation = self.agy_generation
-                    if isinstance(self.controller.engine, OfflineExecution):
-                        await self._stop_agy_engine()
-                        self.controller.engine = Execution(self.controller)
-                        self._start_agy_engine(self.controller)
+                await self.controller.restore_agy_target()
+            except Exception:
+                pass
+            if self.emit:
+                self.emit({"status": "capabilities", **self.report()})
+            while True:
+                if self._agy_recover_event.is_set():
+                    self._agy_recover_event.clear()
+                    await asyncio.sleep(0.5)
+                    await manager.enter_standby()
+                    async with self.transition:
+                        self.agy_generation += 1
+                        self.agy_state = manager.process_state
+                        self.controller.agy_state = self.agy_state
+                        self.controller.agy_ready = self.agy_state in {"standby", "connecting", "ready"}
+                        self.controller.agy_generation = self.agy_generation
+                    try:
+                        await self.controller.restore_agy_target()
+                    except Exception:
+                        pass
+                    if self.emit:
+                        self.emit({"status": "capabilities", **self.report()})
                 try:
-                    await self.controller.restore_agy_target()
+                    await manager.maintain()
+                except asyncio.CancelledError:
+                    raise
                 except Exception:
                     pass
-                if self.emit:
-                    self.emit({"status": "capabilities", **self.report()})
-                delay = 1
-                while agy.runtime_identity is not None:
-                    await asyncio.sleep(1)
-            except asyncio.CancelledError:
-                raise
-            except Exception as exc:
-                if self.emit:
-                    self.emit({"status": "agy_unavailable", "error_type": type(exc).__name__})
-            finally:
-                self.agy_state = "unavailable"
-                async with self.transition:
-                    self.agy_agent = None
-                    self.agy_generation += 1
-                    self.controller.agy_ready = False
-                    self.controller.agy_generation = self.agy_generation
-                    self.controller.catalog.extra_agents.pop("antigravity", None)
-                    self.controller.catalog.sessions = {
-                        k: s for k, s in self.controller.catalog.sessions.items()
-                        if s.target.agent != "antigravity"
-                    }
+                await asyncio.sleep(1)
+        except asyncio.CancelledError:
+            raise
+        finally:
+            self.agy_state = "unavailable"
+            async with self.transition:
+                self.agy_agent = None
+                self.agy_generation += 1
+                self.controller.agy_state = "unavailable"
+                self.controller.agy_ready = False
+                self.controller.agy_generation = self.agy_generation
+                self.controller.catalog.extra_agents.pop("antigravity", None)
+                self.controller.catalog.sessions = {
+                    k: s for k, s in self.controller.catalog.sessions.items()
+                    if s.target.agent != "antigravity"
+                }
+                if isinstance(self.controller.engine, Execution):
+                    for broker in list(self.controller.engine.brokers.values()):
+                        if any(r.method == ACP_APPROVAL for r in broker.records.values()):
+                            broker.disconnect()
+                await self.state.native_disconnected(agent="antigravity")
+                if not self.controller.native_ready:
+                    await self._stop_agy_engine()
                     if isinstance(self.controller.engine, Execution):
-                        for broker in list(self.controller.engine.brokers.values()):
-                            if any(r.method == ACP_APPROVAL for r in broker.records.values()):
-                                broker.disconnect()
-                    await self.state.native_disconnected(agent="antigravity")
-                    if not self.controller.native_ready:
-                        await self._stop_agy_engine()
-                        if isinstance(self.controller.engine, Execution):
-                            await self.controller.engine.close()
-                        self.controller.engine = OfflineExecution(self.controller)
-                    if agy is not None:
-                        await agy.close()
-                if self.emit:
-                    self.emit({"status": "capabilities", **self.report()})
-            await asyncio.sleep(delay)
-            delay = min(delay * 2, 15)
+                        await self.controller.engine.close()
+                    self.controller.engine = OfflineExecution(self.controller)
+                await manager.close()
+            if self.emit:
+                self.emit({"status": "capabilities", **self.report()})
 
     async def restore_host(self):
         async with self.transition:
@@ -350,6 +444,7 @@ class BridgeRuntime:
                                             default_agent=self.default_agent)
                     controller.native_generation = self.native_generation
                     controller.agy_enabled = self.agy_executable is not None
+                    controller.agy_state = self.agy_state
                     controller.agy_ready = bool(self.agy_agent is not None and self.agy_agent.runtime_identity is not None)
                     controller.agy_generation = self.agy_generation
                     controller.project_manager = self.project_manager

@@ -216,6 +216,8 @@ class Execution:
             if not await self.state.task_update(task_id, "dispatching"):
                 await self.controller.subscriptions.release(target, "task-" + task_id)
                 return
+            if agent_kind == "antigravity" and hasattr(backend, "prepare_session"):
+                await backend.prepare_session(thread_id, target.cwd)
             self.verified_native(native_generation, agent=agent_kind)
             attempted = True
             self.inflight[thread_id] += 1

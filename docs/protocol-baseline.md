@@ -89,10 +89,10 @@ iTerm2 未运行时后台不反复拉起；显式合法会话命令可按需连�
 
 | 能力项 | 实测状态（`agy 1.5.14`） | 实现约束与边界 |
 | --- | --- | --- |
-| 握手与会话新建／恢复 | `initialize`、`session/new`、`session/resume`、`session/close` 实测通过；`agy --conversation <id>` 互通 | 不拉起 iTerm2；不修改全局 `~/.gemini/antigravity-cli/settings.json` |
-| 会话发现 | 仅列出当前桥接活跃加载的 Antigravity 会话；重启仅恢复上次聚焦目标；未选中且空闲超 24 小时自动释放内存句柄（不删磁盘历史） | 过滤 `.tmp` 临时子目录与越界目录；`/cd`、`/new`、`/focus` 与 `/agy status` 附带 `agy --conversation <id>` 电脑接手命令 |
-| 文本与单图执行 | `session/prompt` 文本与单张 PNG／JPEG base64 `image` 块实测通过 | `session/update` 在 stdout 字节流内同步按序归集，消除流式块与响应竞态；并发 `session/prompt` 由桥接强制单会话串行 FIFO 排队 |
+| 握手与会话新建／恢复 | `initialize`、`session/new`、`session/resume`、`session/close` 实测通过；`agy --conversation <id>` 互通；2026-11-30 `agy 1.5.20` 隔离实测跨子进程重启 `session/resume` 上下文无损（唤醒耗时约 2.5--3.2 秒） | 0.2.1 起默认零常驻待机（`standby`）、按需单飞拉起、空闲 5 分钟回收、40 分钟安全间隙轮换；不拉起 iTerm2；不修改全局 `~/.gemini/antigravity-cli/settings.json` |
+| 会话发现 | 仅列出当前桥接逻辑活跃的 Antigravity 会话；重启以待机态逻辑恢复上次聚焦目标（不预拉子进程）；未选中且空闲超 24 小时自动释放逻辑会话（不删磁盘历史） | 过滤 `.tmp` 临时子目录与越界目录；`/sessions` 纯查询不唤醒子进程；`/cd`、`/new`、`/focus` 与 `/agy status` 附带 `agy --conversation <id>` 电脑接手命令 |
+| 文本与单图执行 | `session/prompt` 文本与单张 PNG／JPEG base64 `image` 块实测通过 | `session/update` 在 stdout 字节流内同步按序归集，消除流式块与响应竞态；并发 `session/prompt` 由桥接强制单会话串行 FIFO 排队；按需唤醒或 `session/resume` 失败时干净标 `failed` 而非误锁 `unknown` |
 | 中断 | `session/cancel` 返回 `stopReason: "cancelled"` 实测通过 | `/stop` 撤销 `received` 或发送 `session/cancel` 等待确认 |
-| 模型与思考强度 | `session/set_config_option`（`model`/`thought_level`）与 `session/set_model` 实测通过 | 仅影响当前会话，忙碌时拒绝；不支持 Codex 专属 `/fast` |
+| 模型与思考强度 | `session/set_config_option`（`model`/`thought_level`）与 `session/set_model` 实测通过；`agy 1.5.20` 实测跨子进程重启后临时会话模型配置重置为当前登录账号默认 | 仅影响当前会话，忙碌时拒绝；不支持 Codex 专属 `/fast`；子进程回收或切换账号后建议按需用 `/model` 复核 |
 | 权限审批与追问 | `session/request_permission` 遵循 ACP v1；`ask_question` 以 `end_turn` 文本结束当轮 | 严禁传 `--dangerously-skip-permissions`；仅映射一次性 `allow_once`／`reject_once`／`cancelled`；受用户本机 Antigravity 权限配置影响 |
 | 桌面实时观察 | 无本地共享多客户端 daemon | `/attach` 对 Antigravity 会话明确拒绝 |
