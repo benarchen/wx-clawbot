@@ -4,9 +4,10 @@
 
 ## 当前阶段
 
-MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正式发布与本机日常运行均为独立非 editable **`0.2.1`**（SQLite `schema 6`、路由快照 `version 2`，`dev`／`main` 及 annotated `v0.2.1` 已同步，PID `86618`、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程）。这是一份进度快照，不代表每次读文档均实时探测服务。[0.2.1 验证与发布归档](docs/validation/v021-agy-lifecycle-release.md)。
+MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正式发布与本机日常运行均为独立非 editable **`0.2.2`**（SQLite `schema 6`、路由快照 `version 2`，`dev`／`main` 及 annotated `v0.2.2` 已同步，PID `49962`、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程）。这是一份进度快照，不代表每次读文档均实时探测服务。[0.2.2 验证与发布归档](docs/validation/v022-pre-iteration-remediation-release.md)。
 
-- **`0.2.1`（当前正式运行）**：新增 `agents/antigravity_manager.py`，实现启动零进程 `standby`、并发单飞按需拉起、5 分钟空闲回收（`WX_CLAWBOT_AGY_IDLE_TTL`）、40 分钟安全间隙轮换（`WX_CLAWBOT_AGY_MAX_LIFETIME`）与 `/agy restart`，根治后台旧 `agy` 子进程 55 分钟 OAuth 续期覆写 macOS Keychain 账号问题；1072 项离线门禁、`agy 1.5.20` 7 步真机自测与冻结包 `0.2.1-45f3d49219f6` 均已通过。
+- **`0.2.2`（当前正式运行）**：完成新功能迭代前全面体检整改与真源对齐，根治 Antigravity 跨空闲回收／重启／崩溃复用失效 `InteractionBroker` 与 SQLite 唯一代次冲突（P0），修复 7 项生命周期／异常处理 P1 与 5 项 P2／精简项，重构 `AGENTS.md` 并对齐全部 23 份现行文档与 F02／F03 派生图；1081 项离线门禁与冻结包 `0.2.2-4e1682eedabc` 38 项隔离复测全部通过。
+- **`0.2.1`（零常驻待机里程碑）**：新增 `agents/antigravity_manager.py`，实现启动零进程 `standby`、并发单飞按需拉起、5 分钟空闲回收（`WX_CLAWBOT_AGY_IDLE_TTL`）、40 分钟安全间隙轮换（`WX_CLAWBOT_AGY_MAX_LIFETIME`）与 `/agy restart`，根治后台旧 `agy` 子进程 55 分钟 OAuth 续期覆写 macOS Keychain 账号问题。[0.2.1 归档](docs/validation/v021-agy-lifecycle-release.md)。
 - **`0.2.0`（多 Agent 里程碑）**：建立 Codex 与 Antigravity 并行独立运行与对称治理（纯 `agy` 无 Codex 独立启动、统一 `ControlJournal`、`admission-release` 支持 Antigravity `unknown` 审计解锁、单图入站与 `agy --conversation <uuid>` 续接）。[施工清单](goals/20261123-2225-v020-multi-agent-hardening-and-release.md)、[发布归档](docs/validation/v020-multi-agent-release.md)。
 - **历史正式版本（`0.1.0`--`0.1.17`）**：W00--W08、IMG01、HOST01、MD01（Android）、PERF01、REC01、ASK01、ENG01、AUD01、TGT01／TGT02、DOC01、PRJ01、NCM01、会话通知、异步追问修复、AUD02 审计治理与 Codex SemVer 向前自适应均已交付，逐版本交付与本机切换证据统一归档于[本机交付索引](docs/validation/local-release.md)，不再堆入当前阶段。
 
@@ -37,7 +38,7 @@ MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正
 | AUD01 | 已验收交付（0.1.4）：[清单](goals/20261104-2338-native-diagnostics-rules.md)、[交付记录](docs/validation/native-diagnostics-rules.md) |
 | TGT02 / DOC01 / PRJ01 / NCM01 | 已验收交付（0.1.8--0.1.12）：无页脚身份、文档整理、双端项目管理、原生控制命令；见[本机交付索引](docs/validation/local-release.md) |
 | 0.1.13--0.1.17 | 已验收交付：可见启动 manifest、会话通知、异步追问修复、AUD02 审计治理、Codex SemVer 向前自适应；见[本机交付索引](docs/validation/local-release.md) |
-| AGY01 / V020 / 0.2.1 | 已验收交付（0.2.0--0.2.1）：多 Agent 架构与 Antigravity 零常驻待机／空闲回收；[V020 清单](goals/20261123-2225-v020-multi-agent-hardening-and-release.md)、[0.2.0 发布](docs/validation/v020-multi-agent-release.md)、[0.2.1 发布](docs/validation/v021-agy-lifecycle-release.md) |
+| AGY01 / V020 / 0.2.1 / 0.2.2 | 已验收交付（0.2.0--0.2.2）：多 Agent 架构、Antigravity 零常驻待机／空闲回收与迭代前全面体检整改；[V020 清单](goals/20261123-2225-v020-multi-agent-hardening-and-release.md)、[0.2.0 发布](docs/validation/v020-multi-agent-release.md)、[0.2.1 发布](docs/validation/v021-agy-lifecycle-release.md)、[0.2.2 发布](docs/validation/v022-pre-iteration-remediation-release.md) |
 
 
 ## 待办事项
@@ -56,7 +57,7 @@ MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正
 
 ## 最近完成
 
-- 2026-12-01 01:13 新功能迭代前全面体检整改与真源对齐完成（`dev` 开发树，未提交／未升版本／未切换生产制品）：重构 `AGENTS.md` 对齐全局规范；修复 P0（Antigravity 跨回收／崩溃复用失效 `InteractionBroker` 及 SQLite `interactions` 唯一代次冲突）与 7 项 P1（`AntigravityManager` 崩溃竞态与轻量租约 `_lease_existing`、异常断连持久化 `stale` 交互与恢复重建 `catalog.sessions`、`complete_agy` 与 `RpcError` 长度截断、`service.poll()` 传播致命路由／库异常、纯 `agy` 模式 `_agy_engine_tasks` 监督、`set_model_and_effort` 两步写校验与 `session.lock`）及 5 项 P2／复用精简（重复代码下沉 `antigravity_codec.py`、3 处孤立导入、`/help` 分组标题更名 `Agent 控制命令` 等）；新增 `tests/test_pre_iteration_remediation.py`（9 项高风险回归）；全量修复 6 份 P0、10 份 P1 与 7 份 P2 现行文档，瘦身 `ROADMAP.md` 历史段落，重渲染并视觉核验 `architecture-F02.svg`／`F03.svg`，清理 `.tmp/` 旧目录与根目录 5 个 `md01-*.txt`。
+- 2026-12-01 07:49 `0.2.2` 标准收尾完成：功能与文档提交 `944e746` 已在 `dev` 提交、`main` 快进合并并固定 annotated tag `v0.2.2`（`67a4952a`），双分支与标签原子推送至 `origin` 并独立核验一致（既有 `v0.2.1` 等 tag 未动）；本机托管 `local.wx-clawbot` 正常停服并完成 13 表一致性备份后，切换至同一冻结制品 `0.2.2-4e1682eedabc`（`source ea5b2077976f` / `wheel 4e1682eedabc`），0.299 秒恢复运行（PID `49962`、`antigravity: standby`、0 个存活 `agy acp --stdio` 子进程），12 注册项、11 份控制意图记录、161 条任务（2 条历史 `unknown`）及 901 条 Outbox 保持完整。[发布与运行](docs/validation/v022-pre-iteration-remediation-release.md)。
 
 - 2026-11-30 00:28 `0.2.1` 标准收尾完成：功能提交 `437e6dc` 已在 `dev` 提交、`main` 快进合并并固定 annotated tag `v0.2.1`（`b88c5892`），双分支与标签原子推送至 `origin` 并独立核验一致；本机托管 `local.wx-clawbot` 正常停服（exit 0）并完成 13 表一致性备份后，切换至同一冻结制品 `0.2.1-45f3d49219f6`（`source 5db3be043f68` / `wheel 45f3d49219f6`），1.321 秒恢复运行（PID `86618`、`antigravity: standby`、0 个存活 `agy acp --stdio` 子进程），12 注册项、161 条任务（2 条历史 `unknown`）及 900 条 Outbox 保持完整。[发布与运行](docs/validation/v021-agy-lifecycle-release.md)。
 
@@ -98,7 +99,7 @@ MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正
 
 ## 最近验证
 
-- 2026-12-01 01:13 新功能迭代前体检整改全量离线验证：运行 `.venv/bin/python scripts/check.py` 全部通过（1081 项单测 / 60.53 秒、0 失败 / 0 错误 / 0 跳过，净增 9 项回归覆盖跨回收／崩溃复用请求 ID 审批与 SQLite 代次隔离、崩溃竞态、断连 `stale` 持久化与免 `/sessions` 恢复、600 KiB 截断、`poll()` 致命异常传播、`_agy_engine_tasks` 监督、轻量租约互斥、无思考等级拒绝与第二步失败 `unknown` 及 P2 项；`compileall`、`pip check`、`git diff --check`、`documents` 全通过）；Mermaid CLI 12.2.0 重渲染 `architecture-F02.svg`／`F03.svg` 并完成 XML 与 PNG 视觉核查；`git diff` 隐私核查无敏感路径或凭据。限制：仅离线验证，未连接真实微信／原生运行时或切换本机正式运行制品。
+- 2026-12-01 07:49 `0.2.2` 正式发布与本机部署复核：离线 `scripts/check.py`（1081 项单测 / 61.15 秒、0 失败／0 跳过）及冻结包 `0.2.2-4e1682eedabc` 隔离校验与 38 项核心复测全部通过；Mermaid CLI 12.2.0 重渲染 `architecture-F02.svg`／`F03.svg` 视觉核查通过；独立核对 `origin/dev`、`origin/main` 与 `origin/refs/tags/v0.2.2^{}` 均为 `944e746`，既有 tag 未动；停服后 13 表一致性备份（`integrity_check=ok`、外键 0 异常）通过；切换 `0.2.2-4e1682eedabc` 后 0.299 秒运行（PID `49962`、`cli --version == 0.2.2`、`managed.json` 源码摘要 `ea5b2077976f` 精确一致、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程），12 注册项、11 份控制记录、161 条任务及 901 条 Outbox 完整保持。[发布与运行](docs/validation/v022-pre-iteration-remediation-release.md)。
 
 - 2026-11-30 00:28 `0.2.1` 正式发布与本机部署复核：离线 `scripts/check.py`（1072 项单测 / 58.73 秒）、本机 `agy 1.5.20` 隔离 7 步真机自测（零进程待机、3.153 秒冷启、2.582 秒恢复且上下文无损、临时 `/model set` 不跨进程持久化核实、空闲与手动回收真实退出）及隔离冻结包复测全部通过；独立核对 `origin/dev`、`origin/main` 与 `origin/refs/tags/v0.2.1^{}` 均为 `437e6dc`，既有 tag 未动；停服（exit 0）后 13 表一致性备份（`integrity_check=ok`、外键 0 异常）通过；切换 `0.2.1-45f3d49219f6` 后 1.321 秒就绪（PID `86618`、`cli --version == 0.2.1`、`managed.json` 源码摘要精确一致、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程），12 注册项、161 条任务及 900 条 Outbox 完整保持。[发布与运行](docs/validation/v021-agy-lifecycle-release.md)。
 
