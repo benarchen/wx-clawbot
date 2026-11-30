@@ -1,6 +1,6 @@
 # wx-clawbot 当前架构
 
-本文描述应用 0.2.0 的实际结构，包含多 Agent 后端架构（Codex 原生协议 + Antigravity `agy acp` 协议）、NCM01 原生命令与对称 `ControlJournal`、可见启动 manifest 固定、会话通知及 `admission-release` 多后端占用处置；源码交付与本机运行状态分开见 [ROADMAP](../ROADMAP.md)，产品要求见 [PRD](product-design.md)，接口和关卡见[开发契约](development-contracts.md)。采用 [arc42](https://arc42.org/overview/) 的上下文、模块、运行、部署、质量视角，并参考 [C4](https://c4model.com/diagrams) 分层；不是标准认证，也不要求 Docker 或微服务。
+本文描述应用 0.2.2 的实际结构，包含多 Agent 后端架构（Codex 原生协议 + Antigravity `agy acp --stdio` 零常驻待机／空闲回收）、NCM01 原生命令与对称 `ControlJournal`、可见启动 manifest 固定、会话通知及 `admission-release` 多后端占用处置；源码交付与本机运行状态分开见 [ROADMAP](../ROADMAP.md)，产品要求见 [PRD](product-design.md)，接口和关卡见[开发契约](development-contracts.md)。采用 [arc42](https://arc42.org/overview/) 的上下文、模块、运行、部署、质量视角，并参考 [C4](https://c4model.com/diagrams) 分层；不是标准认证，也不要求 Docker 或微服务。
 
 图中实线是有标签的数据／调用关系，虚线是管理、来源或非运行依赖。模块图的节点是逻辑模块；部署图才表示进程边界。Mermaid 为唯一图形维护源，渲染检查见 [DOC01 报告](validation/documentation-restructure.md)。旧设计输入和反例保留固定提交及历史记录，不视为当前路径。
 
@@ -85,7 +85,7 @@ flowchart TB
   serve <-->|"启动登记／实例／控制日志／附件"| state["私有状态目录"]
   serve -->|"managed 脱敏容量轮转"| logs["私有 logs"]
   loops <-->|"原生协议"| daemon["既有 Codex daemon：独立进程"]
-  loops <-->|"stdio ACP；独立升降级"| agyproc["agy acp --stdio：受管子进程"]
+  loops <-->|"stdio ACP；按需单飞拉起／空闲回收"| agyproc["AntigravityManager -> agy acp：待机 0 进程／按需子进程"]
   loops -->|"SDK 创建；launcher exec"| tui["iTerm2 内可见 Codex TUI：独立进程"]
   tui <-->|"同一原生运行时"| daemon
   dev["开发检出与开发 venv"] -.->|"离线构建与验收"| release
@@ -108,7 +108,7 @@ flowchart TB
   reg <-->|"单份配置／备份／撤销修订"| cfg["config.json"]
   channel["channels：本人绑定与 HTTPS"] -->|"规范化 Inbox"| ctrl
   ctrl -->|"准确发现／选择与策略"| cat["catalog／sessions／subscriptions"]
-  cat <-->|"双后端元数据／订阅"| adapter["agents：codex／antigravity／registry"]
+  cat <-->|"双后端元数据／订阅"| adapter["agents：codex／antigravity_manager／antigravity／registry"]
   ctrl -->|"Codex 可见启动"| host["hosts／launcher"]
   ctrl -->|"冻结 Dispatch"| exec["execution／execution_control／admission"]
   exec -->|"核验后提交／串行排队／中断"| adapter
@@ -151,7 +151,7 @@ flowchart TB
 | 概念 | 标识与不变量 |
 | --- | --- |
 | Project／cwd | 真实解析的注册根与目录，别名唯一，重叠范围选择最深注册根 |
-| 原生绑定 | runtime socket 设备／inode、完整 thread、native session、规范 cwd；可选真实宿主来源 |
+| 原生绑定 | Codex：runtime socket 设备／inode、完整 thread、native session、规范 cwd 与可选宿主来源；Antigravity：逻辑 `(bridge_pid, generation)`、ACP session UUID 与规范 cwd |
 | Route／列表 | 输入与观察分别选择；数字序号只在当前列表有效，任务接收时冻结完整目标 |
 | Task／占用 | client／queue／turn 关联执行；waiting／holding／released 独立审计 |
 | Interaction | 同步请求绑定原代次，异步问题绑定准确 turn／item；新输入须复验 |
@@ -166,7 +166,7 @@ PRJ01 将“项目总目录的一层初始化扫描”与“已注册项目的�
 
 微信选择不随桌面变化；新输入必须复验准确原生对象。关闭窗口可能使原生仍加载，也可能卸载，不能提前承诺。只读历史核验可以恢复准确结果，却不授予新路由资格。[身份契约](native-session-identity.md)集中维护预算、稳定编号和旧快照兼容。
 
-规则由 Codex 原生机制加载；桥接核验身份和 cwd，不保证热更新、规则变化检测或自动阻断。[规则责任](project-rules.md)给出用户已接受的限制。各业务项目自身规范不硬编码到桥接。
+规则由 Codex 与 Antigravity 各自原生机制加载；桥接核验身份和 cwd，不保证热更新、规则变化检测或自动阻断。[规则责任](project-rules.md)给出用户已接受的限制。各业务项目自身规范不硬编码到桥接。
 
 ## 6. 命令与路由契约
 

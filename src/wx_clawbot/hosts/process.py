@@ -29,17 +29,28 @@ class _BsdInfo(ctypes.Structure):
          ("start_usec", ctypes.c_uint64)]
 
 
+_LIBPROC = None
+
+
+def _libproc():
+    global _LIBPROC
+    if _LIBPROC is None:
+        lib = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
+        lib.proc_pidinfo.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_uint64,
+                                     ctypes.c_void_p, ctypes.c_int]
+        lib.proc_pidinfo.restype = ctypes.c_int
+        lib.proc_pidpath.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
+        lib.proc_pidpath.restype = ctypes.c_int
+        _LIBPROC = lib
+    return _LIBPROC
+
+
 def read_process(pid: int) -> ProcessIdentity | None:
     if type(pid) is not int or not 0 < pid <= 2**31 - 1:
         return None
     if sys.platform != "darwin":
         raise NotImplementedError("Native terminal process identity requires macOS")
-    lib = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
-    lib.proc_pidinfo.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_uint64,
-                                ctypes.c_void_p, ctypes.c_int]
-    lib.proc_pidinfo.restype = ctypes.c_int
-    lib.proc_pidpath.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
-    lib.proc_pidpath.restype = ctypes.c_int
+    lib = _libproc()
 
     def snapshot() -> _BsdInfo | None:
         info = _BsdInfo()

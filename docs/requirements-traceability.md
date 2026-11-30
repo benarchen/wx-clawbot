@@ -1,6 +1,6 @@
 # 需求、实现、测试与证据追溯
 
-适用应用 0.1.15。P01 至 P14 的需求与验收以 [PRD](product-design.md#8-首版验收)为准，V00 至 V08 以[开发契约](development-contracts.md#9-关键接口验证关卡)为准。本表定位实现与已有证据，不宣称所有历史关卡在本轮或每个原生版本重新执行；当前进度只见 [ROADMAP](../ROADMAP.md)，逐能力版本和手机范围见[协议矩阵](protocol-baseline.md)。
+适用应用 0.2.2。P01 至 P14 的需求与验收以 [PRD](product-design.md#8-首版验收)为准，V00 至 V08 以[开发契约](development-contracts.md#9-关键接口验证关卡)为准。本表定位实现与已有证据，不宣称所有历史关卡在本轮或每个原生版本重新执行；当前进度只见 [ROADMAP](../ROADMAP.md)，逐能力版本和手机范围见[协议矩阵](protocol-baseline.md)。
 
 ## 核心产品需求
 
@@ -23,7 +23,7 @@ PRJ01 是 P02／P03 的已验收扩展，离线、专用原生与本人手机闭
 | P11 长结果 | 架构 F04；[排版](wechat-markdown.md)；V08 | [output](../src/wx_clawbot/output.py)、[results](../src/wx_clawbot/results.py)、delivery | [markdown_rendering](../tests/test_markdown_rendering.py)、[markdown_delivery](../tests/test_markdown_delivery.py)、[render_worker](../tests/test_render_worker.py)保真／冻结／回收 | [MD01](validation/wechat-markdown.md)：Android 显示和实际复制；Mac 缺陷保留，不能补为全兼容 |
 | P12 保护边界 | [安全](../SECURITY.md)、[规则](project-rules.md)；V00／V05／V07 | [private](../src/wx_clawbot/channels/private.py)、[http](../src/wx_clawbot/channels/http.py)、release 等 | [wechat_http](../tests/test_wechat_http.py)、[image_media](../tests/test_image_media.py)、[release](../tests/test_release.py)、[rules_native](../tests/test_rules_native.py) | W02／W05 单次授权历史，AUD01 规则反例、各发布隐私核对；不是全面安全审计 |
 | P13 重启恢复 | 状态、依赖生命周期；V07 | [runtime_lifecycle](../src/wx_clawbot/runtime_lifecycle.py)、[operations](../src/wx_clawbot/operations.py)、controller.restore | [runtime_lifecycle](../tests/test_runtime_lifecycle.py)、[native_target_lifecycle](../tests/test_native_target_lifecycle.py)：v2_restore、runtime_or_native_session_change | HOST01、TGT02 同代次重启／宿主缺席及卸载拒绝；历史结果恢复不授予路由 |
-| P14 扩展边界 | 能力声明／unsupported；[适配契约](development-contracts.md#3-规范化对象与接口) | [agents/base](../src/wx_clawbot/agents/base.py)、controller、subscriptions | [controller](../tests/test_controller.py)：unsupported_agent_refuses_before_durable_task_admission；[subscriptions](../tests/test_subscriptions.py)：unsupported_agent | 替身验证边界，无第二真实 Agent 的兼容验收，不宣称通用插件系统 |
+| P14 扩展边界 | 能力声明／unsupported 与双后端对称治理；[适配契约](development-contracts.md#3-规范化对象与接口) | [agents/base](../src/wx_clawbot/agents/base.py)、[agents/registry](../src/wx_clawbot/agents/registry.py)、controller、subscriptions | [controller](../tests/test_controller.py)、[subscriptions](../tests/test_subscriptions.py)、[multi_agent](../tests/test_multi_agent.py) | 首版替身验证边界；0.2.0 起正式接入第二真实后端 Antigravity（`agy acp`）并完成对称治理与真机自测，仍不宣称通用无代码插件系统 |
 
 ## 后续纳入的能力与质量要求
 
@@ -39,6 +39,10 @@ P05／P13 会话通知变更：[产品与技术专题](session-notifications.md)
 | TGT01／TGT02 | 微信独立选择、无页脚首次接入、准确 v1／v2 兼容 | sessions／catalog／controller；independent_target／native_identity／native_target_lifecycle／visible_launch | 对应功能证据及[0.1.8 发布](validation/native-session-release.md)；没有移动 ID 到标题或修改官方 CLI |
 | 原生规则 | 不保证热刷新、检测或自动阻断 | sessions／execution；rules_native 及真实实验入口 | [AUD01](validation/native-diagnostics-rules.md)的 0.166.0 实验与本人接受契约；不推广为所有版本内部缓存事实 |
 | 微信上下文 | 不猜 TTL、未知投递保护 | channels／delivery；context_observation／context_recheck 测试 | W04、W08 已记录观察和确定性故障；自然失效触发仍未验证 |
+| AUD02（0.1.16） | 静态审计缺陷修复、0o600 权限加固、`execution_control` 拆分与事务统一 | `execution.py`、`execution_control.py`、`runtime_state.py`、`channels/private.py`、`service.py`；[test_audit_remediation](../tests/test_audit_remediation.py) | [AUD02 清单](../goals/20261118-1823-audit-remediation.md)、[0.1.16 发布](validation/audit-remediation-release.md) |
+| 版本自适应（0.1.17） | Codex `[0.169.0, 0.300.0)` SemVer 向前自适应与严格模式开关 | `agents/codex.py`、`native_controls.py`、`async_questions.py`；[test_codex_connection](../tests/test_codex_connection.py) | [0.1.17 发布](validation/codex-forward-compatibility-release.md)；`image_input` 仍保持静态白名单 |
+| AGY01／V020（0.2.0） | 多 Agent 架构、Antigravity `agy acp`、单图、`ControlJournal` 与 `admission-release` 对称治理 | `agents/antigravity*.py`、`agents/acp_rpc.py`、`agents/registry.py`、`admission_ops.py`；[test_antigravity_acp](../tests/test_antigravity_acp.py)、[test_multi_agent](../tests/test_multi_agent.py) | [V020 清单](../goals/20261123-2225-v020-multi-agent-hardening-and-release.md)、[0.2.0 发布](validation/v020-multi-agent-release.md)（`agy 1.5.14` 隔离 9 步自测） |
+| 零常驻待机（0.2.1） | `agy acp` 启动零进程 `standby`、单飞唤醒、5 分钟空闲回收、40 分钟安全轮换与 `/agy restart` | `agents/antigravity_manager.py`、`runtime_lifecycle.py`、`native_controls.py`；[test_antigravity_manager](../tests/test_antigravity_manager.py)、[test_pre_iteration_remediation](../tests/test_pre_iteration_remediation.py) | [0.2.1 发布](validation/v021-agy-lifecycle-release.md)（`agy 1.5.20` 隔离 7 步自测，杜绝 Keychain 账号覆写） |
 
 ## 使用与维护
 

@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "default_agent": "codex",
   "workspace_root": "/absolute/path/to/projects",
   "revision": 1,
   "projects": [

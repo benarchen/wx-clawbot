@@ -1,12 +1,14 @@
 """Explicit foreground bridge; closing this process leaves native terminals running."""
 
 import asyncio
+import sqlite3
 from pathlib import Path
 
-from .channels.http import TransportError, WeixinHttp
+from .channels.http import ProtocolError, TransportError, WeixinHttp
 from .channels.private import load_credentials, private_directory, private_lease
 from .channels.wechat import WechatApi
 from .commands import CommandError, parse_command
+from .controller import RouteCommitFailed
 from .delivery import Sender
 from .hosts.lifecycle import HostLifecycle
 from .hosts.visible import ItermWindowStarter, LaunchRegistry, VisibleStarter
@@ -69,6 +71,8 @@ async def poll(controller, api, *, emit=None):
                     jobs.remove(job)
                     try:
                         job.result()
+                    except (RouteCommitFailed, ProtocolError, sqlite3.Error):
+                        raise
                     except Exception:
                         pass
                 # Do not stop receiving controls behind a full set of pending
@@ -99,6 +103,8 @@ async def poll(controller, api, *, emit=None):
                 jobs.remove(job)
                 try:
                     job.result()
+                except (RouteCommitFailed, ProtocolError, sqlite3.Error):
+                    raise
                 except Exception:
                     pass
     finally:

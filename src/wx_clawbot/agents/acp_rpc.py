@@ -133,15 +133,26 @@ class StdioJsonRpc:
                 future.set_exception(self.failure)
 
     async def _read_stderr(self) -> None:
+        buf = bytearray()
         try:
             while True:
-                raw = await self.process.stderr.readline()
-                if not raw:
+                chunk = await self.process.stderr.read(4096)
+                if not chunk:
                     break
-                line = raw.decode("utf-8", errors="replace").rstrip()
+                for part in chunk.splitlines(keepends=True):
+                    if part.endswith((b"\n", b"\r")):
+                        buf.extend(part[: max(0, 1024 - len(buf))])
+                        line = buf.decode("utf-8", errors="replace").rstrip()
+                        buf.clear()
+                        if line:
+                            self.stderr_tail.append(line[:256])
+                    elif len(buf) < 1024:
+                        buf.extend(part[: 1024 - len(buf)])
+            if buf:
+                line = buf.decode("utf-8", errors="replace").rstrip()
                 if line:
                     self.stderr_tail.append(line[:256])
-        except (asyncio.CancelledError, OSError):
+        except (asyncio.CancelledError, OSError, ValueError):
             pass
 
     async def _read(self) -> None:
@@ -184,7 +195,7 @@ class StdioJsonRpc:
                         error = message["error"]
                         if not isinstance(error, dict) or type(error.get("code")) is not int:
                             raise ConnectionLost("Invalid ACP RPC error")
-                        future.set_exception(RpcError(error["code"], str(error.get("message", "ACP RPC error"))))
+                        future.set_exception(RpcError(error["code"], str(error.get("message", "ACP RPC error"))[:8192]))
                     else:
                         future.set_result(message["result"])
                 else:

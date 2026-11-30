@@ -25,23 +25,27 @@ editable 仅用于开发；正式制品不依赖开发路径。构建后端精�
 .venv/bin/python -c 'from importlib.metadata import version; from wx_clawbot import __version__; assert version("wx-clawbot") == __version__; print(__version__)'
 ```
 
-离线单元／文档检查不要求登录微信或启动原生任务。真实宿主／Codex 测试另需已核验版本、本人授权和专用资源；不为跑普通检查打开用户应用。
+离线单元／文档检查不要求登录微信或启动原生任务。真实宿主／Codex／Antigravity 测试另需已核验版本、本人授权和专用资源；不为跑普通检查打开用户应用。
 
 ## 目录与阅读地图
 
 | 路径 | 用途与阅读入口 |
 | --- | --- |
-| `src/wx_clawbot/cli.py`、`__main__.py` | argparse 入口，先看 help 与参数默认值 |
-| `service.py`、`runtime_lifecycle.py`、`session_notifications.py`、`managed.py` | 单桥接进程、依赖恢复、会话通知与日志／托管入口 |
-| `commands.py`、`config.py`、`routing.py`、`controller.py` | 纯解析、目录校验、快照及选择事务 |
-| `catalog.py`、`sessions.py`、`subscriptions.py` | 有界原生发现、准确身份与引用式订阅 |
-| `agents/`、`hosts/`、`launcher.py` | 原生协议／队列与 iTerm2 生命周期／可见握手 |
-| `execution.py`、`admission*.py`、`results.py` | 派发、仓库准入、结果／占用恢复、结果工作槽位 |
-| `runtime_state.py`、`schema.py`、`occupancy.py`、`async_state.py` | 同一 SQLite 执行器下的事务及状态 |
-| `channels/`、`images.py`、`image_files.py` | HTTPS、本人绑定、媒体和私有附件 |
-| `interactions.py`、`async_questions.py` | 同步决定与异步补充，不能混用语义 |
-| `output.py`、`render_worker.py`、`delivery.py`、`release.py` | 结果展示、冻结投递及父子制品来源 |
-| `tests/test_*.py`、`tests/fixtures/` | unittest、最小 schema／SQL／格式样本 |
+| `src/wx_clawbot/cli.py`、`__main__.py`、`operations.py` | argparse CLI、doctor／status／stop／retry-reply 与运维入口 |
+| `service.py`、`runtime_lifecycle.py`、`runtime_discovery.py`、`session_notifications.py`、`managed.py` | 单桥接进程、Codex／Antigravity 独立升降级、会话通知与托管日志 |
+| `commands.py`、`config.py`、`routing.py`、`controller.py` | 纯解析、配置校验（含 `default_agent`）、快照与选择事务 |
+| `project_registry.py`、`project_control.py` | 双端项目管理、配置原子写备份与私有 Unix socket IPC |
+| `catalog.py`、`sessions.py`、`subscriptions.py` | 多后端有界发现、准确身份与引用式订阅 |
+| `agents/codex.py`、`agents/queue.py`、`agents/rpc.py`、`agents/base.py`、`agents/registry.py` | Codex 原生协议／队列、最小能力契约与多 Agent 策略收口 |
+| `agents/antigravity_manager.py`、`agents/antigravity.py`、`agents/antigravity_codec.py`、`agents/acp_rpc.py` | Antigravity 零常驻待机／空闲回收、ACP 会话状态机、编解码与 stdio JSON-RPC |
+| `hosts/`、`launcher.py` | iTerm2 生命周期与 Codex 可见启动握手 |
+| `execution.py`、`execution_control.py`、`admission*.py`、`results.py` | 派发、微信控制分发、跨 Agent 仓库准入、恢复与 `admission-release` 审计 |
+| `native_controls.py`、`control_journal.py` | 双后端 `/model`、`/fast`、状态查询、`/agy restart` 与私有意图持久化 |
+| `runtime_state.py`、`schema.py`、`occupancy.py`、`async_state.py` | 同一 SQLite 执行器下的事务及 13 表账本状态 |
+| `channels/`、`images.py`、`image_files.py` | 微信 HTTPS、本人绑定、媒体准备与私有附件 |
+| `interactions.py`、`async_questions.py` | 同步审批／追问（含 ACP 一次性审批）与异步补充，不能混用语义 |
+| `output.py`、`render_worker.py`、`delivery.py`、`release.py` | 结果展示、冻结投递及父子制品来源核验 |
+| `tests/test_*.py`、`tests/fixtures/` | unittest、最小 schema／SQL／ACP／格式样本 |
 | `tests/integration/` | 显式合成负载、冻结制品和真实原生入口；名字不决定是否可自动执行 |
 | `scripts/`、`config/` | 离线检查／制品准备，无身份模板 |
 | `docs/`、`goals/`、`.tmp/<task>/` | 正式主题文档、施工与证据、被忽略的临时资料 |
@@ -51,7 +55,7 @@ editable 仅用于开发；正式制品不依赖开发路径。构建后端精�
 ## 从改动到验证
 
 1. 先定义可观察行为、范围、失败路径和验证方式。产品／架构新方向按授权规则处理；修复默认保持其他外部行为。
-2. 从现有测试寻找最小复现和拒绝路径。路由优先看 independent_target／native_identity／native_target_lifecycle，恢复看 recovery_state／admission_recovery，通道看 wechat_*，格式看 markdown_*。
+2. 从现有测试寻找最小复现和拒绝路径。路由优先看 `independent_target`／`native_identity`／`native_target_lifecycle`，多 Agent 与 Antigravity 看 `antigravity_acp`／`antigravity_manager`／`multi_agent`／`pre_iteration_remediation`，控制命令看 `native_controls*`／`control_journal`，恢复看 `recovery_state`／`admission_recovery`／`audit_remediation`，通道看 `wechat_*`，格式看 `markdown_*`。
 3. 用现有标准库／依赖和直接职责实现，补充有价值的边界回归；不为一次性情况扩通用框架，不把业务消息放 fixture。
 4. 按[测试指南](testing.md)运行相关检查和项目必要离线检查。涉及原生语义先保留静态／离线结论，再显式安排真实关卡，不能以 fake 通过结案。
 5. 同步受影响的产品、技术、架构图、追溯和 ROADMAP；按[维护触发](README.md#维护触发与核对)核对其他消费者。提交前检查公开内容；提交、发布与部署授权遵循 AGENTS，其中[标准收尾](../AGENTS.md#标准收尾)是本人明确授权的完整流程入口。

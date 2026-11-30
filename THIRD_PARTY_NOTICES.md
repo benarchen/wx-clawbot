@@ -4,7 +4,7 @@
 
 ## 本项目制品的范围
 
-本项目源码包和 wheel 不内置下表中的依赖实现、依赖 wheel、原生库、iTerm2／Codex 应用或微信客户端；运行依赖通过 `Requires-Dist` 与 [requirements.lock](requirements.lock) 单独安装。依赖清单中的 GPL 不因未内置而自动失效：是否构成受 GPL 约束的组合作品仍须按实际结合和发行方式判断。
+本项目源码包和 wheel 不内置下表中的依赖实现、依赖 wheel、原生库、iTerm2／Codex／Antigravity（`agy`）CLI 或微信客户端；运行依赖通过 `Requires-Dist` 与 [requirements.lock](requirements.lock) 单独安装。依赖清单中的 GPL 不因未内置而自动失效：是否构成受 GPL 约束的组合作品仍须按实际结合和发行方式判断。
 
 `pyproject.toml` 中的 `license = "MIT"` 描述本项目制品内自有作品的授权，不表示所有依赖均为 MIT，也不保证安装依赖后的完整组合产品可按 MIT 闭源再发行。若以后加入第三方实现或改变打包方式，应重新核对许可证表达式及随包声明。
 

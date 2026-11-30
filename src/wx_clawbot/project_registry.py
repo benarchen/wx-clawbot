@@ -89,6 +89,21 @@ def ledger_blockers(db, alias):
     return result
 
 
+def launch_blockers(root, alias):
+    result = set()
+    launches = root / "launches"
+    if launches.exists():
+        from .channels.private import read_json
+        names = list(launches.glob("*.json"))
+        if len(names) > 4096:
+            raise ProjectError("启动记录超过核验上限，未取消注册。")
+        for path in names:
+            value = read_json(path)
+            if value.get("project_alias") == alias and value.get("phase") in {"prepared", "starting", "handshaking", "unknown"}:
+                result.add("尚未结束的可见创建")
+    return result
+
+
 def stopped_blockers(root, alias):
     result = set()
     database = root / "runtime.sqlite3"
@@ -100,16 +115,7 @@ def stopped_blockers(root, alias):
                 result |= ledger_blockers(db, alias)
         except (sqlite3.Error, ValueError):
             raise ProjectError("无法完整核验项目账本，未取消注册。") from None
-    launches = root / "launches"
-    if launches.exists():
-        from .channels.private import read_json
-        names = list(launches.glob("*.json"))
-        if len(names) > 4096:
-            raise ProjectError("启动记录超过核验上限，未取消注册。")
-        for path in names:
-            value = read_json(path)
-            if value.get("project_alias") == alias and value.get("phase") in {"prepared", "starting", "handshaking", "unknown"}:
-                result.add("尚未结束的可见创建")
+    result |= launch_blockers(root, alias)
     return result
 
 
@@ -313,8 +319,8 @@ class ProjectStore:
                     raise ProjectError("配置备份摘要不一致，未写入。")
             else:
                 # Preserve exact bytes, not a reserialized old representation.
-                with backup.open("xb") as stream:
-                    os.chmod(backup, 0o600)
+                fd = os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                with os.fdopen(fd, "wb") as stream:
                     stream.write(self.path.read_bytes()); stream.flush(); os.fsync(stream.fileno())
         name = None
         try:
@@ -429,7 +435,7 @@ class ProjectManager:
                for k, s in controller.subscriptions.bound.items()):
             result.add("仍有原生订阅引用")
         result |= await controller.state._call(ledger_blockers, controller.state.db, alias)
-        result |= stopped_blockers(self.store.root, alias)
+        result |= await asyncio.to_thread(launch_blockers, self.store.root, alias)
         return result
 
     async def execute(self, action, **kwargs):

@@ -1,12 +1,12 @@
 # ASK01 异步补充答复契约
 
-本文定义本人于 2026-11-03 接受的异步补充接口；当时随 0.1.2／schema 6 交付，当前 0.1.15 基线沿用本契约并采用无读屏身份。2026-11-16 实现的拒绝通知、结果分离与 0.169.0 适配已随 0.1.15 正式交付并加载，功能范围见[本轮记录](validation/async-questions-0169.md)，发布与加载见[交付记录](validation/async-questions-release.md)；唯一进度源为 [ROADMAP](../ROADMAP.md)，原 0.166.0 证据见[历史验证记录](validation/async-questions.md)。同步审批／追问的原生首答裁决保持原规则。
+本文定义本人于 2026-11-03 接受的异步补充接口；当时随 0.1.2／schema 6 交付，当前 0.2.2 基线沿用本契约并采用无读屏身份（仅适用于 Codex 后端；Antigravity 的 `ask_question` 以 `end_turn` 文本结束当轮，不走 `q-` 补充链路）。2026-11-16 实现的拒绝通知、结果分离与 0.169.0 适配已随 0.1.15 正式交付并加载，功能范围见[本轮记录](validation/async-questions-0169.md)，发布与加载见[交付记录](validation/async-questions-release.md)；唯一进度源为 [ROADMAP](../ROADMAP.md)，原 0.166.0 证据见[历史验证记录](validation/async-questions.md)。同步审批／追问的原生首答裁决保持原规则。
 
 ## 能力边界与原生依据
 
 桥接只处理原生实际发出的结构化异步通知，不能为模型补造追问工具，也不将普通自然语言问句猜成 q 请求。当前模型／工具环境未提供此能力时，需在原端按其实际支持方式处理；测试工具会如实拒绝而非冒充通过。临时使用另一测试模型须有具体授权并恢复，不能自动改用户默认模型。
 
-开发树对已完成专项原生验证的 app-server 0.166.0／0.169.0 开启结构化异步问题处理；0.169.0 的手机和运行制品层级单列，不继承旧版手机通过。准确已订阅 thread 的 `item/completed` 中，`agentMessage` 同时具有 `delivery=async`、非空合法 questions、item ID 和 turn ID，才可登记；started 不完整事件不生成卡，普通疑问句不生成请求。未支持版本、损坏结构、内容上限和交互容量分别提示准确原因，通知绑定原项目和任务，明确原任务可能继续，不生成可提交入口。
+静态白名单对已完成专项原生验证的 app-server `0.166.0`／`0.169.0` 开启结构化异步问题处理，0.1.17 起采用 SemVer 向前自适应放行 `[0.169.0, 0.300.0)`（设 `WX_CLAWBOT_STRICT_NATIVE_VERSIONS=1` 可退回静态白名单）；0.169.0 的手机和运行制品层级单列，不继承旧版手机通过。准确已订阅 thread 的 `item/completed` 中，`agentMessage` 同时具有 `delivery=async`、非空合法 questions、item ID 和 turn ID，才可登记；started 不完整事件不生成卡，普通疑问句不生成请求。未支持版本、损坏结构、内容上限和交互容量分别提示准确原因，通知绑定原项目和任务，明确原任务可能继续，不生成可提交入口。
 
 原生问题含当前未支持的展示／审核指令时，只发固定提示，不转发题目／选项或开放入口；同 item 后续变成无效、过长或受展示限制时关闭其旧 pending 入口，其他问题不受影响。新拒绝通知按准确问题身份和原因稳定去重，使用新通知身份保留既有冻结 Outbox，不改写历史正文。
 
@@ -51,7 +51,7 @@ schema 6 在 RuntimeState 的同一 SQLite 单写入执行器下增加 `async_qu
 
 ## 实施及验证入口
 
-状态持久化放在 `src/wx_clawbot/async_state.py`，协议校验／展示／Execution 协作放在 `src/wx_clawbot/async_questions.py`；不创建第二个消费者、daemon 或通道。基础测试继续 unittest，真实原生测试显式入口为 `tests/integration/async_questions_native.py`，120 秒本地负载为 `tests/integration/async_questions_load.py`；原生入口要求准确 owned case、显式确认和全新报告，不接入用户工作终端。当前代码版本为 0.1.15，沿用 schema 6；逐能力版本门禁见[协议矩阵](protocol-baseline.md)，其他原生版本不能沿用本页的专项通过结论。准备至清理的串联入口见[运维操作卡](operations.md#eng01本地检查性能与真实原生交接)。手机发送须另有准确内容与条数授权，API 接受和手机实收分列。
+状态持久化放在 `src/wx_clawbot/async_state.py`，协议校验／展示／Execution 协作放在 `src/wx_clawbot/async_questions.py`；不创建第二个消费者、daemon 或通道。基础测试继续 unittest，真实原生测试显式入口为 `tests/integration/async_questions_native.py`，120 秒本地负载为 `tests/integration/async_questions_load.py`；原生入口要求准确 owned case、显式确认和全新报告，不接入用户工作终端。当前代码版本为 0.2.2，沿用 schema 6；逐能力版本门禁见[协议矩阵](protocol-baseline.md)，其他原生版本不能沿用本页的专项通过结论。准备至清理的串联入口见[运维操作卡](operations.md#eng01本地检查性能与真实原生交接)。手机发送须另有准确内容与条数授权，API 接受和手机实收分列。
 
 0.169.0 使用 `tests/integration/async_questions_0169.py` 的 prepare／run／cleanup，要求准确冻结 manifest、全新项目 `.tmp` case 及显式专用确认。两个临时项目在一个自有窗口，最多两个启动握手、一个业务任务和一个补充答复；使用隔离账本和假微信发送，验证目标切换后仍回原轮次、两题答案采用、重复／迟到拒绝及自有终端准确清理。失败保留意图，不重新运行已有 case。原旧验收器不自动套用到新版本，实际结果见[本轮记录](validation/async-questions-0169.md)。
 

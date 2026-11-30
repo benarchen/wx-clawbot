@@ -2,7 +2,7 @@
 
 PRJ01 自 0.1.11 的项目注册修订与 native thread 身份是不同对象：取消注册撤销旧列表／选择资格，重新注册不自动恢复旧选择；再次显式选择仍须本页完整原生复验。验收层级及可选 registry_revision 见[项目管理](project-management.md)，不改变 s- 编号算法或 loaded／订阅条件。
 
-TGT02 已完成双路径真实原生接入、切换、恢复与关闭／卸载验收，并随 0.1.8 发布部署；当前应用 0.1.17 沿用本文件的身份契约。[功能证据](validation/native-session-no-footer.md)、[首次发布切换](validation/native-session-release.md)分别记录工程与上线结果；可见启动 manifest 修复见[0.1.13 记录](validation/visible-launch-manifest.md)，旧 0.1.7 的边界见[TGT01](validation/wechat-independent-target.md)，唯一进度源为 [ROADMAP](../ROADMAP.md)。
+TGT02 已完成双路径真实原生接入、切换、恢复与关闭／卸载验收，并随 0.1.8 发布部署；当前应用 0.2.2 沿用本文件的 Codex 身份契约，并自 0.2.0／0.2.1 起补充 Antigravity（`agy acp`）逻辑会话身份与待机恢复模型。[功能证据](validation/native-session-no-footer.md)、[首次发布切换](validation/native-session-release.md)分别记录工程与上线结果；可见启动 manifest 修复见[0.1.13 记录](validation/visible-launch-manifest.md)，旧 0.1.7 的边界见[TGT01](validation/wechat-independent-target.md)，唯一进度源为 [ROADMAP](../ROADMAP.md)。
 
 ## 选择与证据
 
@@ -31,6 +31,12 @@ TGT02 已完成双路径真实原生接入、切换、恢复与关闭／卸载�
 同原生代次的桥接重启要完整复验原选择并获得订阅确认；代次或 native session 变化、缺少持久化证据则不自动恢复。后台 loaded 只是可用性证据，订阅／入队／执行／回执分别核对；不得把 notLoaded 对象恢复后当作持续运行。实测退订后并非立即卸载，需以当时的原生状态为准。
 
 历史结果、仓库占用与新任务资格分离。旧路由失效或 thread 为 notLoaded 时，历史结果仍可只读核对准确 thread／cwd、当前元数据身份稳定、唯一原 client／turn 及终态；合并输入、重复 client、缺身份或错目录保持 unknown。该路径不订阅、不 resume、不授予新派发资格，不改冻结目标。占用继续使用原有准确终态、完整队列和审计条件；不清锁或清库迁就新模型。
+
+## Antigravity（`agy acp`）逻辑会话身份与恢复边界
+
+- **逻辑运行时代次**：0.2.1 起由 `AntigravityManager` 维护进程级逻辑身份 `(bridge_pid, generation_counter)`。5 分钟空闲自动回收、40 分钟安全间隙轮换与 `/agy restart` 属预期回收，保持逻辑身份与已选聚焦目标不变，不触发断连清理；仅子进程意外崩溃才递增逻辑代次、将受影响未结任务标 `unknown`、将 ACP 交互持久化标 `stale` 并清理内存目录，自动恢复 `standby` 后重建当前聚焦会话的内存目录。
+- **会话标识与发现范围**：ACP 会话以 UUID（`sessionId`）作为 `thread_id` 与 `native_session_id`，不依赖 iTerm2 终端或页脚 ID。`/sessions` 纯查询仅返回当前逻辑活跃列表，过滤 `.tmp` 临时子目录与越界目录，不唤醒待机中的 `agy acp --stdio`，也不遍历磁盘历史；未聚焦且闲置超过 24 小时的逻辑会话自动从内存释放（不删除磁盘历史）。
+- **重启与按需恢复**：桥接重启后仅以待机态逻辑恢复上次聚焦的 Antigravity 会话（0 进程），不预拉子进程；下次真正发送任务或控制写命令时通过单飞 `_lease()` 按需唤醒子进程并执行 `session/resume`。若唤醒或 `session/resume` 在尚未提交 prompt 前失败，任务干净标 `failed` 而非误锁 `unknown`。
 
 ## 实施与验收
 

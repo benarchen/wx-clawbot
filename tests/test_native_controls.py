@@ -55,14 +55,14 @@ class NativeGrammarTests(unittest.TestCase):
                 parse_command(text)
 
     def test_help_native_section_remains_a_bridge_help_and_renders(self):
-        self.assertIn('**Codex 原生命令**', HELP)
+        self.assertIn('**Agent 控制命令**', HELP)
         for syntax in ('/model list', '/model set <模型名称> [推理强度]',
                        '/fast on', '/fast off', '/codex status'):
             self.assertIn(syntax, HELP)
         self.assertNotIn('/codex help', HELP)
         rendered = ''.join(display_segments(HELP))
         self.assertNotIn('【二级标题】', rendered)
-        self.assertIn('<strong>Codex 原生命令</strong>', MarkdownIt().render(rendered))
+        self.assertIn('<strong>Agent 控制命令</strong>', MarkdownIt().render(rendered))
 
 
 class CatalogTests(unittest.IsolatedAsyncioTestCase):

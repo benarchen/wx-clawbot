@@ -9,7 +9,6 @@ import stat
 import uuid
 from contextlib import closing
 from dataclasses import asdict
-from pathlib import Path
 
 from . import schema
 from .channels.http import ProtocolError

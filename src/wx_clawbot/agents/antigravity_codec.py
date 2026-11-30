@@ -149,3 +149,53 @@ def build_model_catalog(available_models: list[dict], config_options: list[dict]
                     "default_effort": None,
                 }
     return catalog
+
+
+def build_thread_dict(
+    session_id: str,
+    cwd: Path,
+    *,
+    title: str = "Antigravity 会话",
+    loaded: bool = False,
+    active: bool = False,
+) -> dict:
+    return {
+        "id": session_id,
+        "sessionId": session_id,
+        "cwd": str(cwd),
+        "name": title[:128],
+        "preview": title[:128],
+        "status": {"type": "active" if active else ("idle" if loaded else "notLoaded")},
+        "canAcceptDirectInput": True,
+        "agent": "antigravity",
+    }
+
+
+def resolve_model_request_from_catalog(
+    catalog: dict[str, dict],
+    model_name: str,
+    reasoning: str | None = None,
+) -> tuple[str, str | None, dict]:
+    target_base = None
+    target_effort = reasoning
+    if model_name in catalog:
+        target_base = model_name
+    else:
+        for base, entry in catalog.items():
+            for eff in entry["efforts"]:
+                if model_name == f"{base}-{eff}":
+                    target_base = base
+                    if target_effort is None:
+                        target_effort = eff
+                    break
+            if target_base:
+                break
+    if target_base is None:
+        raise KeyError(model_name)
+    entry = catalog[target_base]
+    if target_effort is not None:
+        if not entry["efforts"]:
+            raise LookupError("无可选思考等级")
+        if target_effort not in entry["efforts"]:
+            raise LookupError(",".join(entry["efforts"]))
+    return target_base, target_effort, entry

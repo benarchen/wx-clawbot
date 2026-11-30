@@ -136,6 +136,45 @@ class BridgeRuntime:
             asyncio.create_task(controller.engine.maintain()),
         ]
 
+    async def _supervise_agy_engine(self):
+        if not self._agy_engine_tasks:
+            return
+        exited = [task for task in self._agy_engine_tasks if task.done()]
+        if not exited:
+            return
+        from .channels.http import ProtocolError
+        import sqlite3
+
+        def state_failure(error):
+            if isinstance(error, BaseExceptionGroup):
+                return any(state_failure(e) for e in error.exceptions)
+            return isinstance(error, (ProtocolError, RouteCommitFailed, sqlite3.Error))
+
+        error = None
+        for task in exited:
+            if not task.cancelled():
+                exc = task.exception()
+                if exc is not None:
+                    if state_failure(exc):
+                        await self._stop_agy_engine()
+                        raise exc
+                    if error is None:
+                        error = exc
+        if self.emit and error is not None:
+            self.emit({"status": "agy_unavailable", "error_type": type(error).__name__})
+        async with self.transition:
+            await self._stop_agy_engine()
+            if not self.controller.native_ready and self.controller.agy_ready:
+                if isinstance(self.controller.engine, Execution):
+                    self._start_agy_engine(self.controller)
+
+    def _cleanup_agy_brokers(self):
+        if isinstance(self.controller.engine, Execution):
+            for thread_id, broker in list(self.controller.engine.brokers.items()):
+                if any(r.method == ACP_APPROVAL for r in broker.records.values()):
+                    broker.disconnect()
+                    self.controller.engine.brokers.pop(thread_id, None)
+
     async def initialize(self, *, notice_reason="connection_lost"):
         snapshot = await self.state.load_routes()
         if self.project_manager is not None:
@@ -246,10 +285,8 @@ class BridgeRuntime:
                 k: s for k, s in self.controller.catalog.sessions.items()
                 if s.target.agent != "antigravity"
             }
-            if isinstance(self.controller.engine, Execution):
-                for broker in list(self.controller.engine.brokers.values()):
-                    if any(r.method == ACP_APPROVAL for r in broker.records.values()):
-                        broker.disconnect()
+            self._cleanup_agy_brokers()
+            await self.state.stale_interactions(method=ACP_APPROVAL)
             await self.state.native_disconnected(agent="antigravity")
         if self.emit:
             self.emit({"status": "capabilities", **self.report()})
@@ -303,11 +340,16 @@ class BridgeRuntime:
                         self.controller.agy_ready = self.agy_state in {"standby", "connecting", "ready"}
                         self.controller.agy_generation = self.agy_generation
                     try:
-                        await self.controller.restore_agy_target()
+                        restored = await self.controller.restore_agy_target()
+                        target = self.controller.routes.target
+                        if (not restored and target is not None and target.agent == "antigravity"
+                                and target.session_id not in self.controller.catalog.sessions):
+                            await self.controller.catalog.discover()
                     except Exception:
                         pass
                     if self.emit:
                         self.emit({"status": "capabilities", **self.report()})
+                await self._supervise_agy_engine()
                 try:
                     await manager.maintain()
                 except asyncio.CancelledError:
@@ -330,10 +372,8 @@ class BridgeRuntime:
                     k: s for k, s in self.controller.catalog.sessions.items()
                     if s.target.agent != "antigravity"
                 }
-                if isinstance(self.controller.engine, Execution):
-                    for broker in list(self.controller.engine.brokers.values()):
-                        if any(r.method == ACP_APPROVAL for r in broker.records.values()):
-                            broker.disconnect()
+                self._cleanup_agy_brokers()
+                await self.state.stale_interactions(method=ACP_APPROVAL)
                 await self.state.native_disconnected(agent="antigravity")
                 if not self.controller.native_ready:
                     await self._stop_agy_engine()

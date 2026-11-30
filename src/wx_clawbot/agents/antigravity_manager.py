@@ -14,7 +14,7 @@ from typing import Any, Awaitable, Callable
 
 from ..config import forbidden
 from .antigravity import AntigravityConnection, IDLE_TTL_SECONDS
-from .antigravity_codec import clean_title, in_hidden_temp
+from .antigravity_codec import build_thread_dict, clean_title, in_hidden_temp, resolve_model_request_from_catalog
 from .base import Capabilities, SubmissionReceipt
 from .rpc import ConnectionLost
 
@@ -284,26 +284,38 @@ class AntigravityManager:
                 return
             await self._handle_unexpected_disconnect(conn, error_type)
 
-    async def _handle_unexpected_disconnect(self, conn: AntigravityConnection, error_type: str) -> None:
+    async def _retire_unexpected_conn_locked(self, conn: AntigravityConnection) -> bool:
+        if self._closed or id(conn) in self._retiring_conns:
+            return False
         triggered = False
-        async with self._lifecycle_lock:
-            if self._closed or id(conn) in self._retiring_conns:
-                return
-            if self._conn is conn:
-                self._conn = None
-                self._started_at = None
-                if self._forward_task is asyncio.current_task():
-                    self._forward_task = None
-                self._bump_identity()
-                triggered = True
-            await conn.close()
-            if triggered and not self._closed:
-                self._set_state("unavailable")
-        if triggered and self._on_unexpected_disconnect is not None:
+        if self._conn is conn:
+            self._conn = None
+            self._started_at = None
+            forward = self._forward_task
+            if forward is not None and getattr(forward, "_agy_conn_id", None) == id(conn):
+                self._forward_task = None
+                if forward is not asyncio.current_task():
+                    forward.cancel()
+                    await asyncio.gather(forward, return_exceptions=True)
+            self._bump_identity()
+            triggered = True
+        await conn.close()
+        if triggered and not self._closed:
+            self._set_state("unavailable")
+        return triggered
+
+    async def _notify_unexpected_disconnect(self, error_type: str) -> None:
+        if self._on_unexpected_disconnect is not None:
             try:
                 await self._on_unexpected_disconnect(error_type)
             except Exception:
                 pass
+
+    async def _handle_unexpected_disconnect(self, conn: AntigravityConnection, error_type: str) -> None:
+        async with self._lifecycle_lock:
+            triggered = await self._retire_unexpected_conn_locked(conn)
+        if triggered:
+            await self._notify_unexpected_disconnect(error_type)
 
     async def enter_standby(self) -> None:
         async with self._lifecycle_lock:
@@ -333,14 +345,34 @@ class AntigravityManager:
             self._cached_catalog = copy.deepcopy(conn._cached_catalog)
 
     @asynccontextmanager
+    async def _lease_existing(self):
+        conn = None
+        async with self._lifecycle_lock:
+            if not self._closed and self._conn is not None and self._conn.runtime_identity is not None:
+                conn = self._conn
+                self._active_ops += 1
+                self._last_activity_at = self.clock()
+        try:
+            yield conn
+        finally:
+            if conn is not None:
+                self._active_ops = max(0, self._active_ops - 1)
+                self._last_activity_at = self.clock()
+
+    @asynccontextmanager
     async def _lease(self):
+        unexpected_disconnect = False
         async with self._lifecycle_lock:
             if self._closed:
                 raise ConnectionLost("Antigravity manager is closed")
             conn = self._conn
             if conn is not None and conn.runtime_identity is None:
-                await self._close_conn_locked(conn, expected=True)
-                conn = None
+                if id(conn) not in self._retiring_conns:
+                    unexpected_disconnect = await self._retire_unexpected_conn_locked(conn)
+                    conn = None
+                else:
+                    await self._close_conn_locked(conn, expected=True)
+                    conn = None
             elif (
                 conn is not None
                 and self._started_at is not None
@@ -349,25 +381,29 @@ class AntigravityManager:
             ):
                 await self._close_conn_locked(conn, expected=True)
                 conn = None
-            if conn is None:
-                self._set_state("connecting")
-                try:
-                    conn = await self._connect_fn(self.executable)
-                except BaseException:
-                    if not self._closed and self._conn is None:
-                        self._set_state("standby")
-                    raise
-                self._conn = conn
-                self._started_at = self.clock()
-                self._last_activity_at = self._started_at
-                self.capabilities = conn.capabilities
-                self.server_version = conn.server_version
-                forward = asyncio.create_task(self._forward_events(conn))
-                setattr(forward, "_agy_conn_id", id(conn))
-                self._forward_task = forward
-                self._set_state("ready")
-            self._active_ops += 1
-            self._last_activity_at = self.clock()
+            if not unexpected_disconnect:
+                if conn is None:
+                    self._set_state("connecting")
+                    try:
+                        conn = await self._connect_fn(self.executable)
+                    except BaseException:
+                        if not self._closed and self._conn is None:
+                            self._set_state("standby")
+                        raise
+                    self._conn = conn
+                    self._started_at = self.clock()
+                    self._last_activity_at = self._started_at
+                    self.capabilities = conn.capabilities
+                    self.server_version = conn.server_version
+                    forward = asyncio.create_task(self._forward_events(conn))
+                    setattr(forward, "_agy_conn_id", id(conn))
+                    self._forward_task = forward
+                    self._set_state("ready")
+                self._active_ops += 1
+                self._last_activity_at = self.clock()
+        if unexpected_disconnect:
+            await self._notify_unexpected_disconnect("ConnectionLost")
+            raise ConnectionLost("Antigravity ACP subprocess exited")
         try:
             yield conn
         finally:
@@ -446,16 +482,7 @@ class AntigravityManager:
         loaded: bool = True,
         active: bool = False,
     ) -> dict:
-        return {
-            "id": session_id,
-            "sessionId": session_id,
-            "cwd": str(cwd),
-            "name": title[:128],
-            "preview": title[:128],
-            "status": {"type": "active" if active else ("idle" if loaded else "notLoaded")},
-            "canAcceptDirectInput": True,
-            "agent": "antigravity",
-        }
+        return build_thread_dict(session_id, cwd, title=title, loaded=loaded, active=active)
 
     def _is_active_live(self, session_id: str) -> bool:
         conn = self._conn
@@ -523,11 +550,11 @@ class AntigravityManager:
         cwd = project.resolve(strict=True)
         if not cwd.is_dir() or forbidden(cwd):
             raise ValueError("Existing allowed project directory required")
-        conn = self._conn
-        if conn is not None and conn.runtime_identity is not None and thread_id in conn._sessions:
-            res = await conn.observe_loaded(thread_id, cwd)
-            self._sync_logical_from_conn(conn, thread_id)
-            return res
+        async with self._lease_existing() as conn:
+            if conn is not None and thread_id in conn._sessions:
+                res = await conn.observe_loaded(thread_id, cwd)
+                self._sync_logical_from_conn(conn, thread_id)
+                return res
         logical = self._sessions.get(thread_id)
         if logical is not None:
             if logical.cwd != cwd:
@@ -576,10 +603,10 @@ class AntigravityManager:
             return receipt
 
     async def cancel_turn(self, session_id: str) -> None:
-        conn = self._conn
-        if conn is None or conn.runtime_identity is None:
-            raise ValueError("Antigravity session is not active")
-        await conn.cancel_turn(session_id)
+        async with self._lease_existing() as conn:
+            if conn is None:
+                raise ValueError("Antigravity session is not active")
+            await conn.cancel_turn(session_id)
 
     async def read_settings(self, session_id: str, project: Path) -> dict:
         async with self._lease() as conn:
@@ -610,26 +637,7 @@ class AntigravityManager:
         reasoning: str | None = None,
     ) -> tuple[str, str | None, dict]:
         catalog = self.model_catalog(session_id)
-        target_base = None
-        target_effort = reasoning
-        if model_name in catalog:
-            target_base = model_name
-        else:
-            for base, entry in catalog.items():
-                for eff in entry["efforts"]:
-                    if model_name == f"{base}-{eff}":
-                        target_base = base
-                        if target_effort is None:
-                            target_effort = eff
-                        break
-                if target_base:
-                    break
-        if target_base is None:
-            raise KeyError(model_name)
-        entry = catalog[target_base]
-        if target_effort is not None and entry["efforts"] and target_effort not in entry["efforts"]:
-            raise LookupError(",".join(entry["efforts"]))
-        return target_base, target_effort, entry
+        return resolve_model_request_from_catalog(catalog, model_name, reasoning)
 
     async def set_model_and_effort(
         self,
@@ -655,20 +663,20 @@ class AntigravityManager:
         limit = self.session_idle_ttl if ttl is None else ttl
         now = self.clock()
         evicted: list[str] = []
-        conn = self._conn
-        for sid, session in list(self._sessions.items()):
-            if sid in protected_session_ids or self._is_active_live(sid):
-                continue
-            if now - session.last_active_at < limit:
-                continue
-            self._sessions.pop(sid, None)
-            evicted.append(sid)
-            if conn is not None and conn.runtime_identity is not None and sid in conn._sessions:
-                conn._sessions.pop(sid, None)
-                try:
-                    await conn.rpc.request("session/close", {"sessionId": sid}, timeout=5)
-                except Exception:
-                    pass
+        async with self._lease_existing() as conn:
+            for sid, session in list(self._sessions.items()):
+                if sid in protected_session_ids or self._is_active_live(sid):
+                    continue
+                if now - session.last_active_at < limit:
+                    continue
+                self._sessions.pop(sid, None)
+                evicted.append(sid)
+                if conn is not None and sid in conn._sessions:
+                    conn._sessions.pop(sid, None)
+                    try:
+                        await conn.rpc.request("session/close", {"sessionId": sid}, timeout=5)
+                    except Exception:
+                        pass
         return evicted
 
     async def maintain(self) -> str | None:
@@ -700,26 +708,34 @@ class AntigravityManager:
 
     async def recycle(self, *, reason: str = "manual_restart") -> dict[str, Any]:
         """Gracefully terminate a running subprocess when idle so the next turn reads fresh auth."""
+        unexpected_disconnect = False
         async with self._lifecycle_lock:
             if self._closed:
                 raise ConnectionLost("Antigravity manager is closed")
             conn = self._conn
-            if conn is None or conn.runtime_identity is None:
-                if conn is not None:
-                    await self._close_conn_locked(conn, expected=True, next_state="standby")
+            if conn is None:
                 self._set_state("standby")
                 return {"recycled": False, "state": "standby", "reason": reason}
-            if (
-                self._active_ops > 0
-                or self._conn_has_active_turns(conn)
-                or not self.events.empty()
-                or self._has_pending_approvals()
-                or await self._external_busy()
-            ):
-                raise AntigravityBusyError("Antigravity 当前有执行中任务、排队任务或待处理审批，未重启子进程。")
-            prev_pid = getattr(conn.rpc.process, "pid", None)
-            await self._close_conn_locked(conn, expected=True, next_state="standby")
-            return {"recycled": True, "state": "standby", "previous_pid": prev_pid, "reason": reason}
+            if conn.runtime_identity is None:
+                if id(conn) not in self._retiring_conns:
+                    unexpected_disconnect = await self._retire_unexpected_conn_locked(conn)
+                else:
+                    await self._close_conn_locked(conn, expected=True, next_state="standby")
+                    return {"recycled": False, "state": "standby", "reason": reason}
+            if not unexpected_disconnect:
+                if (
+                    self._active_ops > 0
+                    or self._conn_has_active_turns(conn)
+                    or not self.events.empty()
+                    or self._has_pending_approvals()
+                    or await self._external_busy()
+                ):
+                    raise AntigravityBusyError("Antigravity 当前有执行中任务、排队任务或待处理审批，未重启子进程。")
+                prev_pid = getattr(conn.rpc.process, "pid", None)
+                await self._close_conn_locked(conn, expected=True, next_state="standby")
+                return {"recycled": True, "state": "standby", "previous_pid": prev_pid, "reason": reason}
+        await self._notify_unexpected_disconnect("ConnectionLost")
+        raise ConnectionLost("Antigravity ACP subprocess exited unexpectedly")
 
     async def close(self) -> None:
         self._closed = True

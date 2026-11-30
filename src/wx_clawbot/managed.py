@@ -176,7 +176,6 @@ def run(config, state_dir):
         def terminate(number, frame):
             nonlocal received_signal
             received_signal = number
-            record(logger, "process_signal", signal=number)
             raise KeyboardInterrupt
 
         signal.signal(signal.SIGTERM, terminate)
@@ -200,6 +199,8 @@ def run(config, state_dir):
             value.update(state="exited", finished_at=time.time(), exit_code=code, signal=received_signal)
             try:
                 write_json(path, value, replace=True)
+                if received_signal is not None:
+                    record(logger, "process_signal", signal=received_signal)
                 record(logger, "process_exit", exit_code=code, signal=received_signal)
             finally:
                 handler.close()

@@ -4,42 +4,17 @@
 
 ## 当前阶段
 
-Antigravity（`agy acp --stdio`）零常驻待机与按需空闲回收已随 **`0.2.1`** 正式交付并本机加载：新增 `agents/antigravity_manager.py`，实现启动零进程 `standby`、并发单飞按需拉起、5 分钟空闲自动回收（`WX_CLAWBOT_AGY_IDLE_TTL` 可调）、40 分钟软上限安全间隙自动轮换（`WX_CLAWBOT_AGY_MAX_LIFETIME` 可调）与 `/agy restart` 显式回收，根治后台旧 `agy` 子进程 55 分钟 OAuth 续期覆写 macOS Keychain 账号的问题；活跃 turn、排队任务与待处理审批绝不误杀，按需唤醒或 `session/resume` 失败干净标 `failed` 不误锁 `unknown`。离线 1072 项全量门禁、本机 `agy 1.5.20` 隔离 7 步真机自测、冻结包 `0.2.1-45f3d49219f6`、功能提交 `437e6dc`、`main` 快进、固定 annotated `v0.2.1` 与双分支／标签原子推送全部通过；本机 `local.wx-clawbot` 在 13 表一致性备份后 1.321 秒恢复运行（PID `86618`、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程），12 项注册项目与旧数据完整保持（SQLite schema 6 / 路由快照 version 2）。[验证与发布归档](docs/validation/v021-agy-lifecycle-release.md)。
+MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正式发布与本机日常运行均为独立非 editable **`0.2.1`**（SQLite `schema 6`、路由快照 `version 2`，`dev`／`main` 及 annotated `v0.2.1` 已同步，PID `86618`、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程）。这是一份进度快照，不代表每次读文档均实时探测服务。[0.2.1 验证与发布归档](docs/validation/v021-agy-lifecycle-release.md)。
 
-V020 多 Agent 架构全面加固与 Antigravity（`agy acp`）完整兼容已随 **`0.2.0`** 正式交付并本机加载：8 项架构与项目负责人审查问题 100% 闭环（`admission-release` 支持 Antigravity `unknown` 占用审计解锁、`agy` `/model set` 接入 `ControlJournal`、`watch_agy()` 断连清 `catalog.sessions`、支持纯 `agy` 无 Codex 独立启动、死代码清理与 `antigravity_codec`/`registry` 策略收口、全量跨文档与 F01–F03 架构 SVG 重渲染视觉核验）。正式冻结包 1064 项／57.50 秒及全部必需检查、本机 `agy 1.5.14` 隔离 9 步自测与本人微信复测通过；功能提交 `d87587e`、`main` 快进、固定 annotated `v0.2.0`、双分支／标签原子推送及独立远端核验通过；本机同一正式独立制品 `0.2.0-d7356c74be88` 在 13 表一致性备份后 1.307 秒恢复 `native`/`antigravity` ready（PID `79593`），12 项注册项目与旧数据完整保持（SQLite schema 6 / 路由快照 version 2）。[施工清单](goals/20261123-2225-v020-multi-agent-hardening-and-release.md)、[发布与运行](docs/validation/v020-multi-agent-release.md)。
-
-Codex 原生版本基线向前自适应已随 0.1.17 正式交付并本机加载：支持 SemVer 向前自适应门禁（兼容放行 0.170.0+ 等静默升级版本并自适应高级特性，支持 WX_CLAWBOT_STRICT_NATIVE_VERSIONS 严格模式）。正式冻结包 1041 项／52.829 秒及必需检查全部通过；新增针对性单测覆盖版本自适应与严格模式。功能提交、main 快进、固定 annotated v0.1.17、双分支／标签原子推送及独立远端核验通过。本机同一正式 wheel 恢复 host／native ready，旧数据、当前设置与其他原生进程保护通过。[发布与运行](docs/validation/codex-forward-compatibility-release.md)。
-
-静态审计缺陷修复与工程治理已随 0.1.16 正式交付并本机加载：加固临时文件 0o600 权限防线、消除 maintain 图片异常穿透、retire 超时排空与 inflight 计数器化、剥离控制命令分发并统一事务上下文管理器。正式冻结包 1036 项／52.994 秒及必需检查全部通过；新增针对性测试覆盖盲区。功能提交 f5926af、main 快进、固定 annotated v0.1.16、双分支／标签原子推送及独立远端核验通过。本机同一正式 wheel 恢复 ready，PID 67074，旧数据、当前设置与其他原生进程保护通过。[清单](goals/20261118-1823-audit-remediation.md)、[发布与运行](docs/validation/audit-remediation-release.md)。
-
-异步追问修复已随 0.1.15 正式发布并本机加载：分类通知与项目／任务关联、async 追问结果分离、0.169.0 补充及展示限制检查完成。正式冻结包 1028 项／51.716 秒及必需检查、专用原生双题与本人微信自由文字两图和准确清理通过；正式包仅版本元数据与已验候选不同。功能提交 94b4152、main 快进、固定 annotated v0.1.15、双分支／标签原子推送及独立远端核验通过。本机同一正式 wheel 22.166 秒恢复 ready，旧数据、当前设置与其他原生进程保护通过；测试前项目／目录恢复，输入／观察保持为空。[功能记录](docs/validation/async-questions-0169.md)、[发布与运行](docs/validation/async-questions-release.md)。
-
-会话状态与异常通知已随 0.1.14 正式交付并本机运行：具体原因与输入／观察角色分离，历史记录失效静默，30 秒连接通知、持久去重和准确恢复通过必要验收。冻结制品 977 项／50.256 秒、0.169.0 专用原生及本人微信两条通知截图通过；四个自有终端已关闭，原未聚焦上下文和旧数据保持。功能提交 8b84d30、main 快进、annotated v0.1.14 及双分支／tag 原子推送独立核验通过；本机沿用同一已验独立制品，实际来源、唯一消费者及 host／native ready 再核通过。[通知与发布记录](docs/validation/session-notifications.md)。
-
-可见启动 manifest 继承修复已随 0.1.13 正式交付并本机加载：iTerm2 残留旧 release 环境时仍成功创建一个自有窗口、完成唯一原生握手并准确清理；启动命令显式固定当前 manifest／清除开发残留。功能提交 de4c8dd，main 快进、annotated v0.1.13 和双分支／标签原子推送并独立核验；本机切换 21.361 秒恢复 host／native ready，旧数据及原选择保持。[修复与发布记录](docs/validation/visible-launch-manifest.md)。
-
-残留修正及后续原生验证通过：4 处已确认残留已修正；0.169.0 保持订阅关闭 TUI、跨连接归档和 loaded／resume 间归档均真实验证，原生拒绝恢复已归档对象，独立核验无重新加载。完整 934 项／47.460 秒及必需检查通过；分类清理释放 1999.9 MiB，原始证据／原件保留。本轮修正与验证已提交、main 快进、双分支原子推送并独立核验；本人后续授权的维护制品已加载，元数据仍为 0.1.12，实际 source 4790db2／wheel a73b28b3，8.318 秒 host／native ready，旧数据及原选择保持，既有标签不移动。[维护部署](docs/validation/maintenance-deployment.md)。[验证及收尾](docs/validation/native-settings-lifecycle.md)。
-
-NCM01 已按确认范围验收交付，原生 Goal 已实际 complete：统一模型／推理、Fast、status、help，以及输出精简／分组／同名去重均已完成。0.169.0 专用原生、本人微信功能及最后四图展示实收通过；最终 source b380026／wheel 54e9ad5c 同包 932 项／47.553 秒及必需检查、36 T／16 A／8 D 与跨文档核对通过。一次性程序在准确终态／空闲后正常备份切换，6.972 秒 ready；实际来源、旧账本／控制记录／配置／12 注册项及所选目标独立复核通过，程序已退出。测试设置及自有双标签已收尾，原兼容候选的临时阶段结束；0.1.12 已提交、main 快进合并、annotated v0.1.12 及双分支／标签原子推送并独立核验；冻结包 932 项／47.572 秒与必需检查通过；本人后续已授权切换同一 0.1.12 正式独立制品，16.641 秒 ready、实际来源及旧数据保护通过。[Git 记录](docs/validation/native-controls-release.md)。[最终记录](docs/validation/codex-0169.md)。
-
-MVP 已按确认范围交付。最近正式发布及日常运行均为独立非 editable 0.2.1／schema 6，路由快照 version 2；dev／main 及 annotated v0.2.1 已公开同步。[正式发布与运行证据](docs/validation/v021-agy-lifecycle-release.md)。这是一份进度快照，不代表每次读文档均实时探测服务。
-
-微信独立选择且首次接入无需状态栏／标题 ID：后台按注册根及已知准确 cwd 发现，准确原生身份／loaded／订阅复验；可见新建保留自有 boot 与唯一完成握手。桌面切换不改投，关闭窗口后以原生可用性为准，unknown 不重放。[当前身份契约](docs/native-session-identity.md)、[TGT02 验收](docs/validation/native-session-no-footer.md)。
-
-DOC01 文档整理已验收交付：标准 PRD、五类实际渲染／视觉检查的架构图、现行技术与 ADR、开发／测试／安全／运维、导航及需求追溯齐备。16 个共同事实、22 项冲突／范围问题已复核关闭，113 个原文件逐项有处置。原生 Goal 已实际 complete，成果已随 0.1.9 公开交付。[施工清单](goals/20261108-0130-project-documentation-restructure.md)、[报告](docs/validation/documentation-restructure.md)。
-
-`/sessions` 纯查询与 `/help` 核对已随 0.1.9 发布并本机加载：保留输入目标／观察／任务，不启动宿主或触发对账；退出输入目标使用 `/unfocus`。帮助覆盖 15 个命令及 6 个别名，开发阶段 765 项及最终版本 771 项检查通过。[修复与核对记录](docs/validation/sessions-query-help.md)。
-
-冷启动零额外 Shell 修复已随 0.1.9 发布并本机加载：AppKit noop 首事件与退出即失效的启动参数，不写持久偏好；一次应用启动、一个窗口、双项目两个 Codex 标签、重复 cd 复用与自有终端清理通过，冻结制品 771 项通过。首轮失败保留，发布部署没有重复操作用户终端。[验收记录](docs/validation/iterm-single-window.md)。
-
-`/help` 已随 0.1.10 发布并在本机加载，进一步精简为短说明：15 条命令及 6 个别名保持，每条说明最长 17 字，正文 578 字符；参数记号、列表期限和 ID 提示保留，详细边界仍见[命令契约](docs/command-contract-proposal.md)。文档收尾规范与相关版本／历史时点修正一并交付；结果见[发布记录](docs/validation/help-release.md)。
+- **`0.2.1`（当前正式运行）**：新增 `agents/antigravity_manager.py`，实现启动零进程 `standby`、并发单飞按需拉起、5 分钟空闲回收（`WX_CLAWBOT_AGY_IDLE_TTL`）、40 分钟安全间隙轮换（`WX_CLAWBOT_AGY_MAX_LIFETIME`）与 `/agy restart`，根治后台旧 `agy` 子进程 55 分钟 OAuth 续期覆写 macOS Keychain 账号问题；1072 项离线门禁、`agy 1.5.20` 7 步真机自测与冻结包 `0.2.1-45f3d49219f6` 均已通过。
+- **`0.2.0`（多 Agent 里程碑）**：建立 Codex 与 Antigravity 并行独立运行与对称治理（纯 `agy` 无 Codex 独立启动、统一 `ControlJournal`、`admission-release` 支持 Antigravity `unknown` 审计解锁、单图入站与 `agy --conversation <uuid>` 续接）。[施工清单](goals/20261123-2225-v020-multi-agent-hardening-and-release.md)、[发布归档](docs/validation/v020-multi-agent-release.md)。
+- **历史正式版本（`0.1.0`--`0.1.17`）**：W00--W08、IMG01、HOST01、MD01（Android）、PERF01、REC01、ASK01、ENG01、AUD01、TGT01／TGT02、DOC01、PRJ01、NCM01、会话通知、异步追问修复、AUD02 审计治理与 Codex SemVer 向前自适应均已交付，逐版本交付与本机切换证据统一归档于[本机交付索引](docs/validation/local-release.md)，不再堆入当前阶段。
 
 ## 交付状态与运行说明
 
-- W00 至 W08、IMG01 单图、HOST01、MD01 Android 必要范围、PERF01，以及 REC01、ASK01、ENG01、AUD01、冷启动与 TGT01／TGT02 已按各自确认范围交付；不扩写为所有客户端、原生版本和交互全部通过。
-- 2026-11-09 正式部署 0.1.11 的冻结制品、实际 argv／cwd／manifest、父子来源、唯一消费者及旧数据保护见[发布记录](docs/validation/project-management-release.md)，835 项检查通过。双端项目管理与旧 /projects 兼容已加载；发布时原注册配置和 659 旧回执／两条 unknown 保持；后续已按本人明确指定完成本机项目总目录一层初始化，保留 2 项、新增 10 项，共 12 项。原生 ready，iTerm2 保持退出；0.1.10 及更旧记录仅属于各自历史阶段。
-- 长期分版本发布与本机证据见[本机交付索引](docs/validation/local-release.md)和各带日期记录；旧候选／已部署历史不再堆入当前阶段。初始工作包验收入口如下，后置范围仍见待办。
-- 自有 MIT 及第三方原许可已公开同步；组合发行边界见[第三方声明](THIRD_PARTY_NOTICES.md)。历史 unknown 保留，准确占用释放不等于执行结果改成完成。
+- W00 至 W08、IMG01 单图、HOST01、MD01 Android 必要范围、PERF01、REC01、ASK01、ENG01、AUD01、冷启动、TGT01／TGT02、DOC01、PRJ01、NCM01、AUD02 与 AGY01／V020／0.2.1 已按各自确认范围交付；不扩写为所有客户端、原生版本和交互全部通过。
+- 长期分版本发布与本机证据见[本机交付索引](docs/validation/local-release.md)和各带日期记录；自有 MIT 及第三方原许可已公开同步，组合发行边界见[第三方声明](THIRD_PARTY_NOTICES.md)。历史 `unknown` 保留，准确占用释放不等于执行结果改成完成。
+- 下表保留初始工作包（W00--AUD01）及后续主要里程碑验收入口索引，后置范围见待办。
 
 | 工作包 | 当前状态 |
 | --- | --- |
@@ -59,7 +34,10 @@ DOC01 文档整理已验收交付：标准 PRD、五类实际渲染／视觉检�
 | REC01 | 已验收交付，原生 Goal complete：[任务准入恢复与项目完整收尾](goals/20261103-0020-admission-recovery-closeout.md)。G00 至 G09／T01 至 T27／A01 至 A12、580 项回归、本机 0.1.1／schema 5、原任务唯一 completed 通过；本轮完整 Git 提交／main 合并／v0.1.1 标签公开推送完成 |
 | ASK01 | 0.1.2／schema 6 已本机加载，625 项／真实原生及负载通过；手机双向与 Git 公开归档完成，原生 Goal complete：[清单](goals/20261103-1038-async-question-bridge.md)、[证据](docs/validation/async-questions.md) |
 | ENG01 | G00 至 G10／T01 至 T36／A01 至 A14 必要范围通过，原生 Goal 实际 complete；独立 0.1.3 已加载，680 项／原生／性能／保护检查通过，v0.1.3 和双分支已公开同步：[清单](goals/20261103-2356-engineering-hardening.md)、[记录](docs/validation/engineering-hardening.md) |
-| AUD01 | 日志候选和原生限制契约已验收，原生 Goal 实际 complete；702 项及真实原生通过；v0.1.4 双分支／标签已公开同步，独立 0.1.4 本机切换及保护核验通过：[清单](goals/20261104-2338-native-diagnostics-rules.md)、[交付记录](docs/validation/native-diagnostics-rules.md) |
+| AUD01 | 已验收交付（0.1.4）：[清单](goals/20261104-2338-native-diagnostics-rules.md)、[交付记录](docs/validation/native-diagnostics-rules.md) |
+| TGT02 / DOC01 / PRJ01 / NCM01 | 已验收交付（0.1.8--0.1.12）：无页脚身份、文档整理、双端项目管理、原生控制命令；见[本机交付索引](docs/validation/local-release.md) |
+| 0.1.13--0.1.17 | 已验收交付：可见启动 manifest、会话通知、异步追问修复、AUD02 审计治理、Codex SemVer 向前自适应；见[本机交付索引](docs/validation/local-release.md) |
+| AGY01 / V020 / 0.2.1 | 已验收交付（0.2.0--0.2.1）：多 Agent 架构与 Antigravity 零常驻待机／空闲回收；[V020 清单](goals/20261123-2225-v020-multi-agent-hardening-and-release.md)、[0.2.0 发布](docs/validation/v020-multi-agent-release.md)、[0.2.1 发布](docs/validation/v021-agy-lifecycle-release.md) |
 
 
 ## 待办事项
@@ -77,6 +55,8 @@ DOC01 文档整理已验收交付：标准 PRD、五类实际渲染／视觉检�
 - IMG01 后续：同消息图文。本人于 2026-10-29 明确后置，不阻塞本次单图交付；当前客户端把一起发送的图片和文字拆为两条，只有解析覆盖，尚无单条图文真机证据。后续先确认可实际发送的客户端／协议形态，再验证一条原始消息对应一次带图文提交；不得用合成 inbox 或跨消息自动拼接冒充通过。[原 A03 要求](goals/20261028-1135-image-input.md)。
 
 ## 最近完成
+
+- 2026-12-01 01:13 新功能迭代前全面体检整改与真源对齐完成（`dev` 开发树，未提交／未升版本／未切换生产制品）：重构 `AGENTS.md` 对齐全局规范；修复 P0（Antigravity 跨回收／崩溃复用失效 `InteractionBroker` 及 SQLite `interactions` 唯一代次冲突）与 7 项 P1（`AntigravityManager` 崩溃竞态与轻量租约 `_lease_existing`、异常断连持久化 `stale` 交互与恢复重建 `catalog.sessions`、`complete_agy` 与 `RpcError` 长度截断、`service.poll()` 传播致命路由／库异常、纯 `agy` 模式 `_agy_engine_tasks` 监督、`set_model_and_effort` 两步写校验与 `session.lock`）及 5 项 P2／复用精简（重复代码下沉 `antigravity_codec.py`、3 处孤立导入、`/help` 分组标题更名 `Agent 控制命令` 等）；新增 `tests/test_pre_iteration_remediation.py`（9 项高风险回归）；全量修复 6 份 P0、10 份 P1 与 7 份 P2 现行文档，瘦身 `ROADMAP.md` 历史段落，重渲染并视觉核验 `architecture-F02.svg`／`F03.svg`，清理 `.tmp/` 旧目录与根目录 5 个 `md01-*.txt`。
 
 - 2026-11-30 00:28 `0.2.1` 标准收尾完成：功能提交 `437e6dc` 已在 `dev` 提交、`main` 快进合并并固定 annotated tag `v0.2.1`（`b88c5892`），双分支与标签原子推送至 `origin` 并独立核验一致；本机托管 `local.wx-clawbot` 正常停服（exit 0）并完成 13 表一致性备份后，切换至同一冻结制品 `0.2.1-45f3d49219f6`（`source 5db3be043f68` / `wheel 45f3d49219f6`），1.321 秒恢复运行（PID `86618`、`antigravity: standby`、0 个存活 `agy acp --stdio` 子进程），12 注册项、161 条任务（2 条历史 `unknown`）及 900 条 Outbox 保持完整。[发布与运行](docs/validation/v021-agy-lifecycle-release.md)。
 
@@ -116,9 +96,9 @@ DOC01 文档整理已验收交付：标准 PRD、五类实际渲染／视觉检�
 
 - 2026-11-14 10:55 NCM01 验收交付完成：原生命令、统一模型／推理、Fast、账号额度及展示精简／分组／去重，专用原生与本人最终微信四图闭环通过；36 T／16 A／8 D 及文档核对齐备，最终兼容候选临时运行，未提交／正式发布。[结果](docs/validation/codex-0169.md)。
 
-- 2026-11-14 10:16 目标摘要去重补修：本人微信截图复现项目别名／目录名重复，共用渲染仅在两者完全相等时省略目录名，保留不同名称、短号和准确路由。新冻结候选已验，运行中任务及占用保持，不切换／热改在用版本。[记录](docs/validation/codex-0169.md)。
-
 ## 最近验证
+
+- 2026-12-01 01:13 新功能迭代前体检整改全量离线验证：运行 `.venv/bin/python scripts/check.py` 全部通过（1081 项单测 / 60.53 秒、0 失败 / 0 错误 / 0 跳过，净增 9 项回归覆盖跨回收／崩溃复用请求 ID 审批与 SQLite 代次隔离、崩溃竞态、断连 `stale` 持久化与免 `/sessions` 恢复、600 KiB 截断、`poll()` 致命异常传播、`_agy_engine_tasks` 监督、轻量租约互斥、无思考等级拒绝与第二步失败 `unknown` 及 P2 项；`compileall`、`pip check`、`git diff --check`、`documents` 全通过）；Mermaid CLI 12.2.0 重渲染 `architecture-F02.svg`／`F03.svg` 并完成 XML 与 PNG 视觉核查；`git diff` 隐私核查无敏感路径或凭据。限制：仅离线验证，未连接真实微信／原生运行时或切换本机正式运行制品。
 
 - 2026-11-30 00:28 `0.2.1` 正式发布与本机部署复核：离线 `scripts/check.py`（1072 项单测 / 58.73 秒）、本机 `agy 1.5.20` 隔离 7 步真机自测（零进程待机、3.153 秒冷启、2.582 秒恢复且上下文无损、临时 `/model set` 不跨进程持久化核实、空闲与手动回收真实退出）及隔离冻结包复测全部通过；独立核对 `origin/dev`、`origin/main` 与 `origin/refs/tags/v0.2.1^{}` 均为 `437e6dc`，既有 tag 未动；停服（exit 0）后 13 表一致性备份（`integrity_check=ok`、外键 0 异常）通过；切换 `0.2.1-45f3d49219f6` 后 1.321 秒就绪（PID `86618`、`cli --version == 0.2.1`、`managed.json` 源码摘要精确一致、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程），12 注册项、161 条任务及 900 条 Outbox 完整保持。[发布与运行](docs/validation/v021-agy-lifecycle-release.md)。
 
@@ -157,5 +137,3 @@ DOC01 文档整理已验收交付：标准 PRD、五类实际渲染／视觉检�
 - 2026-11-15 05:39 可见启动修复验证：最终 936 项／47.415 秒及编译／依赖／文档／diff 通过；iTerm2 保留旧 manifest 时，独立 source a53f4a68／wheel 0eea8337 在 12.070 秒完成 boot、准确进程／TTY／thread 及唯一 completed 握手，仅新增一个自有测试窗口并在空闲后关闭，零微信／生产写入。F05 实际渲染及视觉检查通过。[记录](docs/validation/visible-launch-manifest.md)。
 
 - 2026-11-14 22:13 维护切换实测：实际 argv／cwd／manifest、逐文件摘要／渲染子进程、host／native ready、旧行与冻结回执、控制／配置及原选择独立复验通过；旧进程 exit 0、13 表完整性／外键备份通过，无数据库恢复覆盖。文档／diff 及公开文件／可达历史／制品对照 3633 个私有值的审计通过，产品包保持既有 934 项验证结果。[证据](docs/validation/maintenance-deployment.json)。
-
-- 2026-11-14 21:44 同一冻结维护候选 934 项／47.460 秒及编译／依赖／文档／diff 通过；真实原生 0.169.0 两启动 turn 完成、两归档各一次、零额外输入／微信消息，独立核验自有终端关闭与线程未加载。首轮脚本格式检查失败保留，未重建或重放；配置保护通过。[记录](docs/validation/native-settings-lifecycle.md)。

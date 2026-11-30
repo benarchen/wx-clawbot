@@ -7,7 +7,7 @@
 ## 安装与准备
 
 1. 准备 Python 3.14、Git、以及至少一种受支持的本机 Agent 运行时：已登录 Codex 的既有 daemon（配 iTerm2 用于可见新建）和／或已登录的 Antigravity CLI（`agy`，官方 `agy acp --stdio` 协议，无需 iTerm2）。开发环境安装见[开发指南](development.md)；日常托管使用下文独立非 editable 制品。
-2. 在本项目私有状态根准备 `config.json`，从[模板](../config/config.example.json)填写别名与真实绝对 root。注册范围不是系统沙箱。私有目录本人所有、0700，敏感文件 0600，不放仓库。
+2. 在本项目私有状态根准备 `config.json`，从[模板](../config/config.example.json)填写别名与真实绝对 root；可选顶层字段 `default_agent`（`codex`、`agy` 或 `antigravity`，默认 `codex`）决定未显式指定后端时的默认 Agent。注册范围不是系统沙箱。私有目录本人所有、0700，敏感文件 0600，不放仓库。
 3. 首次本人扫码和明确绑定按[微信指南](wechat-protocol.md#前台扫码与本人联调)执行；已有本项目绑定直接复用，不重新扫码覆盖，不读取其他项目凭据。诊断 echo 和 serve 不同时使用同一消费者。
 4. 在普通 Shell 只读查看 `codex app-server daemon version`。桥接不启动／升级 daemon，实际 app-server 版本须匹配协议矩阵；该输出可能含本机路径，不直接公开。
 5. 可见新建需要本人在 iTerm2 设置启用 Python API 并允许可信脚本。显式 `doctor --iterm2` 可能触发授权，不自动修改设置。
@@ -23,7 +23,17 @@ PRJ01 双端项目管理已随 0.1.11 正式部署，发布当次原业务注册
 .venv/bin/wx-clawbot serve --config /absolute/path/to/private/config.json
 ```
 
-自定义状态根时所有命令均传同一个 `--state-dir`。默认只读发现既有 Codex daemon 与 `agy` 可执行文件；必要时 serve 可显式指定 `--socket /absolute/path/to/native-control.sock --codex-executable /absolute/path/to/native/codex --codex-home /absolute/path/to/codex-home --agy-executable /absolute/path/to/agy --default-agent codex|agy`。原生 Codex 可执行文件必须匹配既有 daemon，不能用依赖 GUI PATH／node 的包装脚本替代。当仅使用 Antigravity（`agy` 可用且 `--codex-home` 不存在）时，0.2.0 起允许独立启动并仅运行 Antigravity 后端；`doctor --config` 在配置 `default_agent` 为 `agy`／`antigravity` 时按 Antigravity 可用性判定健康状态。
+自定义状态根时所有命令均传同一个 `--state-dir`。默认只读发现既有 Codex daemon 与 `agy` 可执行文件；必要时 serve 可显式指定 `--socket /absolute/path/to/native-control.sock --codex-executable /absolute/path/to/native/codex --codex-home /absolute/path/to/codex-home --agy-executable /absolute/path/to/agy --default-agent codex|agy`（显式传入无效 `--agy-executable` 时直接报错退出）。原生 Codex 可执行文件必须匹配既有 daemon，不能用依赖 GUI PATH／node 的包装脚本替代。当仅使用 Antigravity（`agy` 可用且 `--codex-home` 不存在）时，0.2.0 起允许独立启动并仅运行 Antigravity 后端；`doctor --config` 在配置 `default_agent` 为 `agy`／`antigravity` 时按 Antigravity 可用性判定健康状态。
+
+### 可选环境变量
+
+| 环境变量 | 默认值与合法区间 | 用途与说明 |
+| --- | --- | --- |
+| `WX_CLAWBOT_AGY_IDLE_TTL` | `300` 秒（`30`--`3000`） | `agy acp --stdio` 空闲自动回收到 `standby` 的超时秒数；超界或非法值回退默认 |
+| `WX_CLAWBOT_AGY_MAX_LIFETIME` | `2400` 秒（`60`--`3000`） | `agy acp --stdio` 软运行上限秒数，到达后在安全空闲间隙轮换回收；不杀活跃任务与待审批请求 |
+| `WX_CLAWBOT_STRICT_NATIVE_VERSIONS` | 未设置（设 `1` 开启） | 关闭 Codex `[0.169.0, 0.300.0)` SemVer 向前自适应，强制核心／NCM01／异步三处门禁退回静态白名单 |
+
+注：`WX_CLAWBOT_RELEASE_MANIFEST` 为独立制品父子进程来源核对专用内部变量，由托管或发布入口设置，外部 Codex 启动前自动剥离。
 
 另一个普通 Shell：
 
@@ -161,9 +171,9 @@ launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/local.wx-clawbot.
 
 ### NCM01：开发候选的控制记录与回退
 
-标题保留既有链接；本节描述 0.1.12 控制记录的数据保护，部署状态仍见 ROADMAP；不代表日常已切换。原生设置写入使用 `<state-dir>/native-controls/`，保持 SQLite schema 6；该目录须与账本、配置及新回执一并保留。每条设置记录至多 16 KiB、最多 2048 条，达到上限停止新增设置而保留查询，不自动删未知、去重或成功证据，也不提供绕过上限的强制命令。
+标题保留既有链接；原生设置写入（Codex 自 0.1.12 起、Antigravity `/model set` 自 0.2.0 起）共用 `<state-dir>/native-controls/`，保持 SQLite schema 6；该目录须与账本、配置及新回执一并保留。每条设置记录至多 16 KiB、最多 2048 条，达到上限停止新增设置而保留查询，不自动删未知、去重或成功证据，也不提供绕过上限的强制命令。
 
-切换前检查活动任务、交互和设置在途，正常停止唯一消费者并确认退出，再将整个私有目录按原权限复制到准确备份；不能只备份数据库而遗漏控制记录。intent／unknown 表示需核对，先查询准确会话的 /model、/fast 或 /codex status，再由本人明确提出新命令；不编辑 JSON 伪造成功，不删除旧记录来重放源消息。容量或损坏需保留现场并另行制定有审计的归档／修复方案。
+切换前检查活动任务、交互和设置在途，正常停止唯一消费者并确认退出，再将整个私有目录按原权限复制到准确备份；不能只备份数据库而遗漏控制记录。intent／unknown 表示需核对，先查询准确会话的 `/model`、`/fast`、`/codex status` 或 `/agy status`，再由本人明确提出新命令；不编辑 JSON 伪造成功，不删除旧记录来重放源消息。容量或损坏需保留现场并另行制定有审计的归档／修复方案。
 
 回退仅选择兼容 schema 6 的独立旧制品，保留当前数据库和 native-controls 中所有新写入，不把旧快照覆盖到已有新记录上。旧版本不认识设置命令时明确拒绝，不能靠降级补发旧操作。未来手机候选短时切换须有具体操作卡与对应授权，私有目录权限／唯一消费者／恢复检查与正式发布分开。
 
@@ -231,7 +241,7 @@ launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/local.wx-clawbot.
 .venv/bin/wx-clawbot admission-release --task-id 'EXACT_TASK_ID' --state-dir /absolute/path/to/private/state --apply --confirm-report 'EXACT_REPORT_DIGEST' --reason '已核对准确原生终态和队列'
 ```
 
-apply 仍会连接受支持原生对象、核准确 thread／turn／client、完整提交／队列、revision 和审计；歧义或证据不足拒绝，无 force。释放不改 unknown，不执行输入，不发微信。禁止直接 SQL、清库、删项目配置或重建终端来清锁。
+apply 按任务 `agent` 分流核验（混批含多种后端直接拒绝，无 force）：Codex 任务须连接受支持原生对象并核验准确 thread／turn／client、完整提交／队列、revision 与审计；Antigravity 任务不连接原生运行时，而是在持有消费者锁确认桥接与受管 `agy` 子进程已停服后，核验任务处于 `unknown`、准确 `thread_id` 与合法目录并写入 `operator_verified_antigravity` 审计证据释放占用。歧义或证据不足一律拒绝；释放不改写 `unknown`，不执行输入，不发微信。禁止直接 SQL、清库、删项目配置或重建终端来清锁。
 
 ## PERF01 候选的独立验证与生产切换
 

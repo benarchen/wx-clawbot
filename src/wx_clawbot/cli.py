@@ -267,6 +267,8 @@ def main(argv: list[str] | None = None) -> int:
             projects = load_projects(args.config)
             default_agent = normalize_agent(args.default_agent) if args.default_agent else None
             agy_executable = discover_agy_executable(args.agy_executable)
+            if args.agy_executable is not None and agy_executable is None:
+                raise ValueError("Explicit --agy-executable does not point to an executable file")
             asyncio.run(serve(projects, args.state_dir, args.socket,
                               args.codex_executable, args.codex_home, emit=emit, config_path=args.config,
                               agy_executable=agy_executable, default_agent=default_agent))
@@ -303,7 +305,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0 if ok else 1
     report, ok = doctor(args.config, iterm=args.iterm2)
-    report["antigravity"] = doctor_antigravity()
+    if "antigravity" not in report:
+        report["antigravity"] = doctor_antigravity()
     if args.state_dir is not None:
         from .operations import status
         try:

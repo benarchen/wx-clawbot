@@ -14,6 +14,7 @@ from .acp_rpc import StdioJsonRpc
 from .antigravity_codec import (
     EFFORT_SUFFIXES,
     build_model_catalog,
+    build_thread_dict,
     canonicalize_agy_cwd,
     clean_title,
     discover_agy_executable,
@@ -21,6 +22,7 @@ from .antigravity_codec import (
     extract_config_map,
     in_hidden_temp,
     permission_command_summary,
+    resolve_model_request_from_catalog,
 )
 from .base import Capabilities, SubmissionReceipt
 from .rpc import ConnectionLost, OutcomeUnknown, RpcError
@@ -300,16 +302,7 @@ class AntigravityConnection:
 
     def _thread_dict(self, session_id: str, cwd: Path, *, title: str = "Antigravity 会话",
                      loaded: bool = False, active: bool = False) -> dict:
-        return {
-            "id": session_id,
-            "sessionId": session_id,
-            "cwd": str(cwd),
-            "name": title[:128],
-            "preview": title[:128],
-            "status": {"type": "active" if active else ("idle" if loaded else "notLoaded")},
-            "canAcceptDirectInput": True,
-            "agent": "antigravity",
-        }
+        return build_thread_dict(session_id, cwd, title=title, loaded=loaded, active=active)
 
     async def inspect(self, thread_id: str) -> dict:
         self._check_runtime()
@@ -593,26 +586,7 @@ class AntigravityConnection:
 
     def resolve_model_request(self, session_id: str, model_name: str, reasoning: str | None = None) -> tuple[str, str | None, dict]:
         catalog = self.model_catalog(session_id)
-        target_base = None
-        target_effort = reasoning
-        if model_name in catalog:
-            target_base = model_name
-        else:
-            for base, entry in catalog.items():
-                for eff in entry["efforts"]:
-                    if model_name == f"{base}-{eff}":
-                        target_base = base
-                        if target_effort is None:
-                            target_effort = eff
-                        break
-                if target_base:
-                    break
-        if target_base is None:
-            raise KeyError(model_name)
-        entry = catalog[target_base]
-        if target_effort is not None and entry["efforts"] and target_effort not in entry["efforts"]:
-            raise LookupError(",".join(entry["efforts"]))
-        return target_base, target_effort, entry
+        return resolve_model_request_from_catalog(catalog, model_name, reasoning)
 
     async def set_model_and_effort(
         self,
@@ -623,46 +597,47 @@ class AntigravityConnection:
     ) -> dict:
         self._check_runtime()
         session = await self.resume_session(session_id, project)
-        if session.active_turn_id is not None:
-            raise ValueError("Antigravity session is busy; cannot change model while running")
-        self._touch(session)
-        target_base, target_effort, entry = self.resolve_model_request(session_id, model_name, reasoning)
-        res1 = await self.rpc.request(
-            "session/set_config_option",
-            {"sessionId": session_id, "configId": "model", "value": target_base},
-            timeout=15,
-        )
-        if isinstance(res1, dict) and isinstance(res1.get("configOptions"), list):
-            session.config_options = copy.deepcopy(res1["configOptions"])
-        cfg = extract_config_map(session.config_options)
-        if (cfg.get("model") or {}).get("currentValue") != target_base:
-            raise ValueError("Antigravity model change was not confirmed by server")
-        effort_cfg = cfg.get("thought_level") or {}
-        valid_efforts = [
-            o["value"] for o in (effort_cfg.get("options") or [])
-            if isinstance(o, dict) and isinstance(o.get("value"), str)
-        ]
-        if target_effort is not None:
-            if valid_efforts and target_effort not in valid_efforts:
-                raise LookupError(",".join(valid_efforts))
-            res2 = await self.rpc.request(
+        async with session.lock:
+            if session.active_turn_id is not None:
+                raise ValueError("Antigravity session is busy; cannot change model while running")
+            self._touch(session)
+            target_base, target_effort, entry = self.resolve_model_request(session_id, model_name, reasoning)
+            res1 = await self.rpc.request(
                 "session/set_config_option",
-                {"sessionId": session_id, "configId": "thought_level", "value": target_effort},
+                {"sessionId": session_id, "configId": "model", "value": target_base},
                 timeout=15,
             )
-            if isinstance(res2, dict) and isinstance(res2.get("configOptions"), list):
-                session.config_options = copy.deepcopy(res2["configOptions"])
+            if isinstance(res1, dict) and isinstance(res1.get("configOptions"), list):
+                session.config_options = copy.deepcopy(res1["configOptions"])
             cfg = extract_config_map(session.config_options)
-            if (cfg.get("thought_level") or {}).get("currentValue") != target_effort:
-                raise ValueError("Antigravity thinking level change was not confirmed by server")
-        else:
-            target_effort = (cfg.get("thought_level") or {}).get("currentValue")
-        return {
-            "model": target_base,
-            "display": entry["display"],
-            "reasoningEffort": target_effort,
-            "mode": (cfg.get("mode") or {}).get("currentValue"),
-        }
+            if (cfg.get("model") or {}).get("currentValue") != target_base:
+                raise ValueError("Antigravity model change was not confirmed by server")
+            effort_cfg = cfg.get("thought_level") or {}
+            valid_efforts = [
+                o["value"] for o in (effort_cfg.get("options") or [])
+                if isinstance(o, dict) and isinstance(o.get("value"), str)
+            ]
+            if target_effort is not None:
+                if not valid_efforts or target_effort not in valid_efforts:
+                    raise ValueError("Antigravity thinking level is unsupported after model update")
+                res2 = await self.rpc.request(
+                    "session/set_config_option",
+                    {"sessionId": session_id, "configId": "thought_level", "value": target_effort},
+                    timeout=15,
+                )
+                if isinstance(res2, dict) and isinstance(res2.get("configOptions"), list):
+                    session.config_options = copy.deepcopy(res2["configOptions"])
+                cfg = extract_config_map(session.config_options)
+                if (cfg.get("thought_level") or {}).get("currentValue") != target_effort:
+                    raise ValueError("Antigravity thinking level change was not confirmed by server")
+            else:
+                target_effort = (cfg.get("thought_level") or {}).get("currentValue")
+            return {
+                "model": target_base,
+                "display": entry["display"],
+                "reasoningEffort": target_effort,
+                "mode": (cfg.get("mode") or {}).get("currentValue"),
+            }
 
     async def close(self) -> None:
         self._closed = True

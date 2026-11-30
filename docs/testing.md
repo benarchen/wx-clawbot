@@ -39,7 +39,7 @@ NCM01 的 `tests/test_native_controls.py`、连接／控制器专项核语法、
 
 ```sh
 .venv/bin/python -m unittest discover -s tests -v
-.venv/bin/python -m compileall -q src tests
+.venv/bin/python -m compileall -q src tests scripts
 .venv/bin/python -m pip check
 git diff --check
 ```
@@ -65,7 +65,7 @@ documents 当前验证 JSON、本地链接／标题锚点、包版本、README �
 | 通道／媒体／投递 | wechat_*、image_*、delivery_state；本人身份、游标原子、防重／冲突、SSRF／重定向／媒体超限、同会话顺序、发送未知及重复风险确认 |
 | 账本／维护 | schema、image_schema、performance_schema、retention；消费者锁、绑定、备份、失败回滚、旧行保持、unknown 保护 |
 | 展示／性能／制品 | markdown_*、output、render_worker、performance、release、engineering_*；代码／链接语义、源切片重建、取消回收、冻结历史、manifest／非 editable |
-| 多 Agent／Antigravity | antigravity_acp、antigravity_manager、multi_agent、admission_ops、cli；ACP 协议握手／通知顺序／`_pump()` 超时存活、零常驻待机（`standby`）／单飞唤醒／5 分钟空闲回收／40 分钟安全轮换／`/agy restart` 忙碌拒绝与唤醒失败标 `failed`、24 小时逻辑会话清理与 `.tmp` 过滤、微信单图入站全链路、`ControlJournal` 幂等与部分写 `unknown`、`watch_agy` 崩溃清理与待机恢复、跨 Agent 仓库互斥、纯 `agy` 独立启动与 `admission-release` 审计解锁 |
+| 多 Agent／Antigravity | antigravity_acp、antigravity_manager、multi_agent、pre_iteration_remediation、admission_ops、cli；ACP 协议握手／通知顺序／`_pump()` 超时存活、零常驻待机（`standby`）／单飞唤醒／5 分钟空闲回收／40 分钟安全轮换／`/agy restart` 忙碌拒绝与唤醒失败标 `failed`、跨回收／崩溃复用请求 ID 审批、崩溃竞态与轻量租约、断连 SQLite `stale` 清理与免 `/sessions` 恢复、超长输出截断、纯 `agy` engine 监督、24 小时逻辑会话清理与 `.tmp` 过滤、微信单图入站全链路、`ControlJournal` 幂等与部分写 `unknown`、跨 Agent 仓库互斥、纯 `agy` 独立启动与 `admission-release` 审计解锁 |
 
 文件名均为 `tests/test_<名称>.py`，精确测试方法可从追溯入口定位。修改实现后跑相关最小回归，再完成项目必要离线检查；只有新增修改、失败或具体疑点才扩大／重复。
 
@@ -84,6 +84,7 @@ documents 当前验证 JSON、本地链接／标题锚点、包版本、README �
 | 工程串联 | `engineering_native.py`；[ENG01](validation/engineering-hardening.md)，具体子阶段前提必须满足 |
 | 独立选择／无读屏 | `independent_target_native.py`、`native_session_no_footer.py`、`native_session_no_footer_flow.py`；[TGT01](validation/wechat-independent-target.md)、[TGT02](validation/native-session-no-footer.md) |
 | 冷启动零额外 Shell | `iterm_single_window.py`；本人保存并退出 iTerm2 后，以准确非 editable manifest 在两个临时项目验证一次应用启动、一个自有窗口、重复 cd 复用及安全清理；[记录](validation/iterm-single-window.md) |
+| Antigravity 真机隔离自测 | 本机 `agy` 隔离临时项目自测（不操作微信或共享 Codex）：覆盖多轮文本、单图 PNG、`/model list`/`/model set`、`ControlJournal`、`admission-release`、零进程 `standby`、按需冷启／恢复、空闲与 `/agy restart` 回收；见 [0.2.0 归档](validation/v020-multi-agent-release.md)与 [0.2.1 归档](validation/v021-agy-lifecycle-release.md) |
 
 这些是定位入口，不构成“全部直接跑”的命令集。先 `--help` 和只读 report 确认具体 case，再按对应 Goal 准备、执行、核验和清理。每次外部动作前登记意图；已有未知意图先只读核对，不删除 case、修改 phase 或重跑。清理前核准确终端／原 thread／终态／空队列，只清自有资源。
 

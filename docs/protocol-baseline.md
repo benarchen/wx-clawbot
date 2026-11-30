@@ -1,6 +1,6 @@
 # 协议、依赖与兼容基线
 
-适用应用 0.1.15，沿用 0.1.12 原生协议准入。这里集中维护原生版本／能力／证据范围，其他页面引用本表；实际部署进度只见 [ROADMAP](../ROADMAP.md)。CLI 版本、daemon 的 initialize 版本、应用版本、SQLite schema 和路由快照不是同一对象。未知 server 版本拒绝，不能仅扩大白名单。
+适用应用 0.2.2（Codex 原生协议 + Antigravity `agy acp --stdio`）。这里集中维护双后端版本／能力／证据范围，其他页面引用本表；实际部署进度只见 [ROADMAP](../ROADMAP.md)。CLI 版本、daemon 的 initialize 版本、应用版本、SQLite schema 和路由快照不是同一对象。Codex 自 0.1.17 起采用 SemVer 向前自适应准入（严格模式见下文），低于基线或超出上限的版本拒绝。
 
 ## 当前能力矩阵
 
@@ -17,11 +17,11 @@
 
 表格表示实际覆盖，没有声称每个已允许版本都重跑全部动态关卡。0.167.0 新增的可选 requiredHumanApproval／humanCommand 未声明支持；音频等新增 schema 字段也不构成本项目能力。图片仍要求当前模型支持，不自动换模型或去图重试。
 
-维护源为 [CodexConnection](../src/wx_clawbot/agents/codex.py) 的 SUPPORTED_SERVER_VERSIONS／image_input 和 [AsyncQuestions](../src/wx_clawbot/async_questions.py) 的 SUPPORTED_ASYNC_VERSIONS 独立门禁。版本适配采用 SemVer 向前自适应策略：以已验证版本为基线，对 `>= 0.169.0` 的版本（如 0.170.0+）自动按最新稳定标准放行并启用高级特性，通过环境变量 `WX_CLAWBOT_STRICT_NATIVE_VERSIONS=1` 可强制回退为静态白名单。协议结构不能推导服务端幂等、两端竞争、显示或手机送达。同步／异步区别见[交互契约](async-questions.md)。
+维护源为 [CodexConnection](../src/wx_clawbot/agents/codex.py) 的 `SUPPORTED_SERVER_VERSIONS`／`image_input`、[NativeControls](../src/wx_clawbot/native_controls.py) 与 [AsyncQuestions](../src/wx_clawbot/async_questions.py) 的独立门禁。版本适配自 0.1.17 起采用 SemVer 向前自适应策略：以已验证版本为基线，对 `[0.169.0, 0.300.0)` 范围内的版本（如 `0.170.0+`）自动放行核心连接、NCM01 原生控制与结构化异步追问；**例外**：Codex `image_input` 门禁仍保持静态白名单 `{0.165.0, 0.166.0, 0.167.0}`（即 `0.169.0+` 默认关闭 Codex 图片输入）。设置环境变量 `WX_CLAWBOT_STRICT_NATIVE_VERSIONS=1` 可将全部三处门禁强制回退为静态白名单。协议结构不能推导服务端幂等、两端竞争、显示或手机送达。同步／异步区别见[交互契约](async-questions.md)。
 
 ## NCM01：原生命令独立门禁
 
-新控制入口仅允许 0.167.0／0.169.0；0.163 至 0.166 不开放。loaded-only 设置快照、联合 model／effort、Fast、事件加回读、准确任务采用和已知 busy／queued 拒绝分别已有离线及真实证据。0.169.0 的专用原生与本人手机功能验收、桌面后续采用、原设置／B／配置保护及自有终端清理通过；源码纳入 0.1.12，Git 交付与实际运行见 ROADMAP。即时 TUI 旧显示限制保留，不强制刷新；桌面竞争不承诺原子保护，Fast 不证明实际请求档位、提速或计费。
+静态白名单为 `0.167.0`／`0.169.0`，自 0.1.17 起向前自适应放行 `[0.169.0, 0.300.0)`（设 `WX_CLAWBOT_STRICT_NATIVE_VERSIONS=1` 回退白名单）；`0.163.0` 至 `0.166.0` 不开放。loaded-only 设置快照、联合 model／effort、Fast、事件加回读、准确任务采用和已知 busy／queued 拒绝分别已有离线及真实证据。0.169.0 的专用原生与本人手机功能验收、桌面后续采用、原设置／B／配置保护及自有终端清理通过；源码纳入 0.1.12，Git 交付与实际运行见 ROADMAP。即时 TUI 旧显示限制保留，不强制刷新；桌面竞争不承诺原子保护，Fast 不证明实际请求档位、提速或计费。
 
 账号额度从同运行时 account/rateLimits/read 取得主次窗口和多桶，只请求 excludeResetCreditDetails=true，不传 Reserve 能力、不切账号或刷新认证；两版只读与本人手机额度实收均有证据。默认 status 按本人要求隐藏内部 token 统计，保留账号范围、未知值与北京时间查询时点；展示优化的同包检查、窄屏渲染及本人微信实收均已完成，分层证据见[专题](native-controls.md)及[0.169.0 记录](validation/codex-0169.md)。
 
@@ -85,9 +85,9 @@ iTerm2 未运行时后台不反复拉起；显式合法会话命令可按需连�
 
 ## AGY01：Antigravity（`agy acp`）协议基线
 
-2026-11-22 开发树新增 Antigravity 后端，采用官方 `agy acp --stdio`（Agent Client Protocol，JSON-RPC 2.0 over stdio，零新增第三方依赖），隔离实测基线为 `Antigravity ACP Server 1.5.14`（`protocolVersion: 1`），最小脱敏契约样本见 [antigravity-acp-contract.json](../tests/fixtures/antigravity-acp-contract.json)。
+0.2.0 正式交付 Antigravity 后端、0.2.1 升级为零常驻待机与按需空闲回收，采用官方 `agy acp --stdio`（Agent Client Protocol，JSON-RPC 2.0 over stdio，零新增第三方依赖），隔离实测基线为 `Antigravity ACP Server 1.5.14`（0.2.0）与 `1.5.20`（0.2.1，`protocolVersion: 1`），最小脱敏契约样本见 [antigravity-acp-contract.json](../tests/fixtures/antigravity-acp-contract.json)。
 
-| 能力项 | 实测状态（`agy 1.5.14`） | 实现约束与边界 |
+| 能力项 | 实测状态（`agy 1.5.14 / 1.5.20`） | 实现约束与边界 |
 | --- | --- | --- |
 | 握手与会话新建／恢复 | `initialize`、`session/new`、`session/resume`、`session/close` 实测通过；`agy --conversation <id>` 互通；2026-11-30 `agy 1.5.20` 隔离实测跨子进程重启 `session/resume` 上下文无损（唤醒耗时约 2.5--3.2 秒） | 0.2.1 起默认零常驻待机（`standby`）、按需单飞拉起、空闲 5 分钟回收、40 分钟安全间隙轮换；不拉起 iTerm2；不修改全局 `~/.gemini/antigravity-cli/settings.json` |
 | 会话发现 | 仅列出当前桥接逻辑活跃的 Antigravity 会话；重启以待机态逻辑恢复上次聚焦目标（不预拉子进程）；未选中且空闲超 24 小时自动释放逻辑会话（不删磁盘历史） | 过滤 `.tmp` 临时子目录与越界目录；`/sessions` 纯查询不唤醒子进程；`/cd`、`/new`、`/focus` 与 `/agy status` 附带 `agy --conversation <id>` 电脑接手命令 |

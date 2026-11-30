@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .agents.queue import NativeQueue, QueueFull
 from .agents.registry import queue_label
+from .agents.rpc import ConnectionLost
 from .admission import conflict, repository_key
 from .commands import CommandError
 from .catalog import DiscoveryUnavailable
@@ -17,7 +18,7 @@ from .controller import target_record
 from .interactions import ACP_APPROVAL, APPROVAL, QUESTION, InteractionBroker
 from .routing import Target
 from .sessions import SessionUnbound
-from .output import native_output, render_segments, render_in_worker, inline_literal, target_description, task_state
+from .output import RESULT_LIMIT, bounded, native_output, render_segments, render_in_worker, inline_literal, task_state
 from .channels.media import ImageError
 from .images import ImagePreparer
 from .hosts.lifecycle import HostUnavailable
@@ -104,7 +105,11 @@ class Execution:
 
     async def persist_interaction(self, record):
         target, expires_at = self.interaction_targets[record.public_id]
-        return await self.state.record_interaction(record, generation=self.generation,
+        broker = self.brokers.get(record.thread_id)
+        generation = (broker.generation
+                      if broker is not None and record.public_id in broker.records
+                      else self.generation)
+        return await self.state.record_interaction(record, generation=generation,
                                                    target=target, expires_at=expires_at)
 
     async def release_interaction(self, thread_id, record):
@@ -582,16 +587,19 @@ class Execution:
             return
         raw_text = params.get("text") if isinstance(params.get("text"), str) else ""
         error_text = params.get("error") if isinstance(params.get("error"), str) else ""
-        if status == "failed" and error_text:
-            output = (raw_text.strip() + "\n\n" if raw_text.strip() else "") + "原生错误：" + error_text
-        elif raw_text.strip():
-            output = raw_text.strip()
+        trimmed_raw = bounded(raw_text.strip(), RESULT_LIMIT) if raw_text.strip() else ""
+        trimmed_error = bounded(error_text.strip(), 8000) if error_text.strip() else ""
+        if status == "failed" and trimmed_error:
+            output = (trimmed_raw + "\n\n" if trimmed_raw else "") + "原生错误：" + trimmed_error
+        elif trimmed_raw:
+            output = trimmed_raw
         elif status == "interrupted":
             output = "任务已中断。"
         else:
             output = "任务已结束，未返回文本内容。"
-        text = (f"**任务{task_state(status).removeprefix('已')}**\n\n项目：{inline_literal(task['target']['project_alias'])}"
-                f"\n\n任务：{inline_literal(task['id'])}\n\n" + output)
+        header = (f"**任务{task_state(status).removeprefix('已')}**\n\n项目：{inline_literal(task['target']['project_alias'])}"
+                  f"\n\n任务：{inline_literal(task['id'])}\n\n")
+        text = bounded(header + output, RESULT_LIMIT + 16000)
         await self.state.task_finish(task["id"], status, text, turn_id=turn_id, deliver=True)
         await self.controller.subscriptions.release(restore_target(task["target"]), "task-" + task["id"])
         self.turn_tasks.pop((thread_id, turn_id), None)
@@ -678,9 +686,25 @@ class Execution:
                 await self.state.queue_reply("interaction-limit-" + key,
                     "交互记录已达容量上限，请在原终端处理本次请求；没有发送自动答复。", priority=0)
                 return
-            rpc = (self.backend_for("antigravity").rpc if method == ACP_APPROVAL else self.native.rpc)
-            broker = self.brokers.setdefault(thread_id, InteractionBroker(rpc, thread_id,
-                                            generation=self.generation, persist=self.persist_interaction))
+            if method == ACP_APPROVAL:
+                agy = self.backend_for("antigravity")
+                if agy is None:
+                    return
+                try:
+                    rpc = agy.rpc
+                except ConnectionLost:
+                    return
+            else:
+                rpc = self.native.rpc
+            broker = self.brokers.get(thread_id)
+            if broker is None or not broker.connected or broker.rpc is not rpc:
+                if broker is not None and broker.connected:
+                    broker.disconnect()
+                broker_generation = (f"{self.generation}:agy:{uuid.uuid4().hex[:12]}"
+                                     if method == ACP_APPROVAL else self.generation)
+                broker = InteractionBroker(rpc, thread_id,
+                                           generation=broker_generation, persist=self.persist_interaction)
+                self.brokers[thread_id] = broker
             record = broker.register(event)
             if record.public_id not in self.interaction_targets:
                 session = await self.controller.subscriptions.retain_event(target, thread_id, "interaction-" + record.public_id)
@@ -689,7 +713,8 @@ class Execution:
             await broker.sync(record)
             if record.state != "pending":
                 return
-            task = await self.state.tasks(native_turn=(thread_id, turn_id))
+            task = (await self.state.tasks(task_id=task_id) if task_id
+                    else await self.state.tasks(native_turn=(thread_id, turn_id)))
             if task and task["state"] not in TERMINAL:
                 await self.state.task_update(task["id"], "waiting_interaction")
             if method in {APPROVAL, ACP_APPROVAL}:
@@ -820,9 +845,11 @@ class Execution:
                 tasks.create_task(self.recovery.run())
         finally:
             self.results = None
+            generations = {self.generation, *(broker.generation for broker in self.brokers.values())}
             for broker in self.brokers.values():
                 broker.disconnect()
-            await asyncio.shield(self.state.stale_interactions(self.generation))
+            for gen in generations:
+                await asyncio.shield(self.state.stale_interactions(gen))
             await asyncio.shield(self.state.async_close(generation=self.generation, reason='disconnected'))
 
     async def maintain(self):

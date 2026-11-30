@@ -7,6 +7,7 @@
 | 读者／任务 | 推荐顺序 |
 | --- | --- |
 | 使用者：首次任务 | [快速开始](../README.md) → [准备与启动](operations.md#安装与准备) → [微信登录与本人绑定](wechat-protocol.md) → [命令契约](command-contract-proposal.md) |
+| 多 Agent 与 Antigravity（0.2.0 / 0.2.1） | [架构设计](architecture-design.md) → [ADR-12](technical-decisions.md) → [协议基线](protocol-baseline.md#agy01antigravityagy-acp协议基线) → [控制契约](native-controls.md) → [0.2.1 归档](validation/v021-agy-lifecycle-release.md) |
 | PRJ01：0.1.11 项目管理 | [初始化与双端管理](project-management.md) → [施工与验收](../goals/20261108-2048-project-management.md)；实际版本及交付状态见 ROADMAP |
 | NCM01：0.1.12 原生命令 | [专题与边界](native-controls.md) → [施工清单](../goals/20261109-2349-native-control-commands.md)；状态以 ROADMAP 为准 |
 | 会话状态与通知 | [触发、文案与去重](session-notifications.md) → [身份与恢复](native-session-identity.md)；开发／部署状态见 ROADMAP |
@@ -22,7 +23,7 @@
 | 入口 | 根 README：项目、前提、最小使用路线、许可 | 不堆放发布全过程 |
 | 产品 | product-design：用户、价值、范围、P01 至 P14、验收 | 不复制 RPC 字段和施工进度 |
 | 架构 | architecture-design：上下文、模块、部署、运行和质量 | 不替代命令或运维操作卡 |
-| 技术设计 | development-contracts 及身份、命令、图片、异步、排版、规则等专题 | 不将概念对象冒充真实接口 |
+| 技术设计 | `development-contracts` 及身份、命令、控制、项目管理、通知、桌面排队、微信协议、图片、异步、排版、规则等专题 | 不将概念对象冒充真实接口 |
 | 兼容／数据 | protocol-baseline：逐能力版本和证据层级；state-schema：账本、容量、迁移和保留期 | 不把 schema 存在写成真机通过 |
 | 决策 | technical-decisions：ADR 背景、替代、后果和重评条件 | 不把历史未验证问题当作当前待办 |
 | 工程协作 | development、testing、AGENTS | 不重复全局规范，不默认操作真实终端／微信 |

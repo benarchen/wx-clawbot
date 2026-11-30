@@ -12,8 +12,10 @@
 | T06／T08 | 腾讯固定协议参考、独立标准库 HTTPS 适配器 | ADR-04 |
 | T07 | JSON 配置、SQLite 单执行器与 Outbox，执行／占用／投递分开 | ADR-05 |
 | T09／T10 | 项目 venv／精确锁、独立制品、用户级 launchd | ADR-08 |
+| NCM01／PRJ01 | 微信原生控制命令（`ControlJournal`）与双端项目管理 IPC | ADR-09／ADR-10／ADR-11 |
+| AGY01／0.2.1 | 多 Agent 对称接入 Antigravity（`agy acp --stdio`）及零常驻待机／空闲回收 | ADR-12 |
 
-首版只适配 Codex；抽象服务现有需求，不建设通用 Agent 框架或完整 Gateway。依赖及授权保持[第三方声明](../THIRD_PARTY_NOTICES.md)，项目自有作品 MIT 不等于完整组合产品可闭源发行。
+首版仅适配 Codex；自 0.2.0 起已按 ADR-12 在保持轻量的前提下扩展支持 Antigravity（`agy`），抽象仍严格服务现有需求，不建设通用插件框架或完整 Gateway。依赖及授权保持[第三方声明](../THIRD_PARTY_NOTICES.md)，项目自有作品 MIT 不等于完整组合产品可闭源发行。
 
 ## ADR-01：以 Python 单进程集成 I/O
 

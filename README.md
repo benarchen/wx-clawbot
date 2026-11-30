@@ -2,12 +2,12 @@
 
 通过本人微信选择本机多个注册项目中的准确 Codex 或 Antigravity（`agy`）对话，提交任务、接收结果并处理交互。iTerm2 用于 Codex 的可见创建和桌面操作；Antigravity 由官方 `agy acp --stdio` 协议在后台托管，桌面可通过提示中的 `agy --conversation <uuid>` 一键续接。微信选择独立于电脑当前画面，首次接入无需状态栏或终端标题显示 Session ID。
 
-当前源码版本 `0.2.1`，运行账本 schema 6，路由快照 version 2。0.2.0 建立多 Agent 架构与对称治理（Codex 与 Antigravity 并行独立运行、各自升降级，支持纯 `agy` 无 Codex 独立启动、统一 `ControlJournal` 设置审计与 `admission-release` 占用处置）；0.2.1 进一步为 `agy acp --stdio` 引入零常驻待机（`standby`）、按需单飞拉起、5 分钟空闲自动回收、40 分钟安全间隙轮换与 `/agy restart`，杜绝后台旧进程覆写系统 Keychain 账号；能力与边界见[开发契约](docs/development-contracts.md)，验收及发布运行结果见 [ROADMAP](ROADMAP.md)。
+当前源码版本 `0.2.2`，运行账本 schema 6，路由快照 version 2。0.2.0 建立多 Agent 架构与对称治理（Codex 与 Antigravity 并行独立运行、各自升降级，支持纯 `agy` 无 Codex 独立启动、统一 `ControlJournal` 设置审计与 `admission-release` 占用处置）；0.2.1 为 `agy acp --stdio` 引入零常驻待机（`standby`）、按需单飞拉起、5 分钟空闲自动回收、40 分钟安全间隙轮换与 `/agy restart`，杜绝后台旧进程覆写系统 Keychain 账号；0.2.2 进一步加固跨回收／崩溃审批代次隔离、生命周期并发租约、超长输出截断与全量文档真源对齐；能力与边界见[开发契约](docs/development-contracts.md)，验收及发布运行结果见 [ROADMAP](ROADMAP.md)。
 
 ## 能力与前提
 
 - 本人绑定、注册项目／合法目录、既有对话选择、单次派发、持续选择、独立观察与会话新建；支持多 Agent（Codex 与 Antigravity `agy`），配置 `default_agent` 默认 `codex`，可通过 `/cd <项目> agy`、`/new agy [标题]` 显式指定，后续可将默认切换为 `agy`。
-- 当前源码支持总目录一层初始化，以及本机／微信 `project list/add/remove/check`；保留 `/projects`，注册变更即时生效，只维护已有目录关联。此能力已完成 PRJ01 验收，属于 0.1.11；旧 0.1.10 不支持新子命令，详见[项目管理](docs/project-management.md)。
+- 支持总目录一层初始化，以及本机／微信 `project list/add/remove/check`；保留 `/projects`，注册变更即时生效，只维护已有目录关联，详见[项目管理](docs/project-management.md)。
 - 原生队列（Codex）与桥接串行队列（Antigravity）、进展／文本结果、同步审批／追问、停止和恢复核对；Codex 与 Antigravity 共享仓库级占用互斥锁，unknown 不自动重放，投递失败不重新执行任务。
 - 支持 `/model`、`/model list [codex|agy]`、`/model set <模型名称> [推理强度]`、`/fast [on|off]`（Codex）、`/codex status`、`/agy status`、`/agy restart` 及 `/agent status`。只改微信选中的会话，忙碌时拒绝；[原生命令](docs/native-controls.md)与[协议基线](docs/protocol-baseline.md)说明各后端版本及边界。
 - 单张静态 JPEG／PNG 入站、原会话处理及文本结果（Codex 与 Antigravity 均支持）。逐原生版本的代码准入、schema、真实原生和手机证据见[兼容矩阵](docs/protocol-baseline.md)，不能把某版核心通过当作全部功能验收。
@@ -44,7 +44,7 @@
    .venv/bin/wx-clawbot serve --config /absolute/path/to/private/config.json
    ```
 
-   既有旧库先执行 `migrate-state` 只读查看计划；serve 不自动升级。明确升级和备份步骤见[账本](docs/state-schema.md)。socket、原生可执行文件和 Codex home 的显式参数见[运维手册](docs/operations.md#启动查询与退出)。
+   既有旧库先执行 `migrate-state` 只读查看计划；serve 不自动升级。明确升级和备份步骤见[账本](docs/state-schema.md)。`--socket`、`--codex-executable`、`--codex-home`、`--agy-executable`、`--default-agent` 参数与可选环境变量（`WX_CLAWBOT_AGY_IDLE_TTL`、`WX_CLAWBOT_AGY_MAX_LIFETIME`、`WX_CLAWBOT_STRICT_NATIVE_VERSIONS`）见[运维手册](docs/operations.md#启动查询与退出)。
 
 5. 本人微信逐条操作，等待明确回执：
 
@@ -55,7 +55,7 @@
    检查当前项目结构，先给建议，不修改文件。
    ```
 
-   `1` 替换为本次列表的准确序号。`/sessions` 仅查询，保留输入目标和观察订阅，不启动 iTerm2；序号十分钟有效。退出输入目标使用 `/unfocus`；`/send 1 指令` 单次派发不改焦点。`/cd sample-one` 选择受管对话、没有时可见创建，`/new 标题` 在当前目录新建；窗口出现不等于握手成功。全部命令和别名见[命令契约](docs/command-contract-proposal.md)。
+   `1` 替换为本次列表的准确序号。`/sessions` 仅查询，保留输入目标和观察订阅，不启动 iTerm2 或唤醒待机 `agy`；序号十分钟有效。退出输入目标使用 `/unfocus`；`/send 1 指令` 单次派发不改焦点。`/cd sample-one`（或 `/cd sample-one agy` 指定 Antigravity）复用或新建受管对话，`/new [codex|agy] [标题]` 在当前目录新建，`/agy restart` 可在空闲时回收后台 `agy` 子进程；窗口出现不等于握手成功。全部命令和别名见[命令契约](docs/command-contract-proposal.md)。
 
 6. 另一个普通 Shell 查询或正常停止桥接；原生任务可能继续：
 
@@ -68,7 +68,7 @@
 
 ## 使用时需要分清的边界
 
-0.1.14 会话通知的原因、输入／观察影响、30 秒连接期限及持久去重见[通知说明](docs/session-notifications.md)；具体原生／手机验收和运行状态以 ROADMAP 为准，旧版 0.1.13 的提示不能当作新版文案。
+会话状态与异常通知的原因、输入／观察影响、30 秒连接期限及持久去重见[通知说明](docs/session-notifications.md)；具体验收和运行状态以 ROADMAP 为准。
 
 `/focus` 选择普通消息目标，`/attach` 独立观察桌面任务，`/detach` 只退订。桌面在同一 TUI 从 A 切到 B 不改变微信所选 A；A 仍准确加载可核验时继续，否则提示失败，不改投、不复制历史或恢复存档。接收时固定目标，后续切换不迁移旧任务。
 

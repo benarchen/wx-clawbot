@@ -1,6 +1,6 @@
 # wx-clawbot 开发契约与接口验证方案
 
-应用基线为 0.1.15，本文维护当前开发树的跨模块不变量、实际接口入口和 V00 至 V08；实际部署见 ROADMAP。产品需求见 [PRD](product-design.md)，结构见[架构](architecture-design.md)，如何开发和运行测试分别见[开发指南](development.md)及[测试指南](testing.md)。早期建议接口／表名不再作为实现 API；原稿的固定提交与章节映射见 [DOC01 报告](validation/documentation-restructure.md)。
+应用基线为 0.2.2，本文维护当前开发树的跨模块不变量、实际接口入口和 V00 至 V08；实际部署见 ROADMAP。产品需求见 [PRD](product-design.md)，结构见[架构](architecture-design.md)，如何开发和运行测试分别见[开发指南](development.md)及[测试指南](testing.md)。早期建议接口／表名不再作为实现 API；原稿的固定提交与章节映射见 [DOC01 报告](validation/documentation-restructure.md)。
 
 ## 1. 项目结构约定
 
@@ -29,14 +29,16 @@ PRJ01 自 0.1.11 新增注册服务与仅当前 UID 可访问的本地 IPC；桥
 | 源码对象 | 关键字段／方法 | 使用约束 |
 | --- | --- | --- |
 | `channels.messages.IncomingText` | 规范化消息与有序内容，见类定义 | 已核验本人、稳定 ID，外部字段保留原义 |
-| `routing.Target / SessionList / Dispatch` | session_id、project_alias、cwd、origin；list_id／targets／expires_at；target／route_revision／text／has_images | 冻结目标与快照，序号不能长期保存 |
-| `sessions.SessionBinding` | endpoint 可空、project、runtime_identity、thread_id、native_session_id；`verify_binding`、`binding_key` | endpoint 不是必需原生路由身份 |
-| `catalog.SessionCatalog` | `discover(keyword)`、`include_directory(cwd)`、`require(target)` | 完整有界发现才替换目录；require 独立复验 |
-| `agents.base.AgentAdapter` | capabilities、runtime_identity；inspect、is_loaded、loaded_threads、observe_loaded、submit_idle | 只是当前最小 Protocol，不宣称统一所有 Codex 方法 |
-| `agents.base.Capabilities` | observe、submit_idle、queue、interrupt、shared_interactions、image_input | 缺省 false，不能仅有方法名就宣称支持 |
-| `agents.codex.CodexConnection` | connect、inspect、list_project_threads、loaded_threads、observe_loaded、read_turns、unsubscribe | 具体原生协议／版本／socket 检查在适配器 |
-| `agents.queue.NativeQueue` | list、add、delete、request_interrupt | 独立队列类，控制行为须准确确认 |
-| `controller.Controller / execution.Execution` | prepare、execute、restore；submit、dispatch、reconcile、control | 选择事务与执行／恢复分工；外部结果不能由本地标记推导 |
+| `routing.Target / SessionList / Dispatch` | session_id、project_alias、cwd、origin、agent；list_id／targets／expires_at；target／route_revision／text／has_images | 冻结目标与快照，序号不能长期保存；`agent` 缺省 `"codex"` |
+| `sessions.SessionBinding` | endpoint 可空、project、runtime_identity、thread_id、native_session_id、agent；`verify_binding`、`binding_key` | endpoint 不是必需原生路由身份 |
+| `catalog.SessionCatalog` | `discover(keyword)`、`include_directory(cwd)`、`require(target)`、`backend_for(agent)` | 完整有界发现才替换目录；require 独立复验；支持 `extra_agents` 多后端路由 |
+| `agents.base.AgentAdapter` | capabilities、runtime_identity；inspect、is_loaded、loaded_threads、observe_loaded、submit_idle | 最小后端 Protocol；Codex 与 Antigravity 各自独立实现生命周期与控制方法 |
+| `agents.base.Capabilities` | observe、submit_idle、queue、interrupt、shared_interactions、image_input、bridge_queue、model_control、external_observe | 除 `external_observe` 默认 `True` 外其余 8 项默认 `False`；不能仅有方法名就宣称支持 |
+| `agents.codex.CodexConnection` | connect、inspect、list_project_threads、loaded_threads、observe_loaded、read_turns、unsubscribe | 具体原生协议／版本／socket 检查在适配器；SemVer 向前自适应 `[0.169.0, 0.300.0)` |
+| `agents.antigravity.AntigravityConnection` / `agents.antigravity_manager.AntigravityManager` | 零常驻 `standby`、单飞 `_lease()`、5 分钟空闲回收、40 分钟安全轮换、`recycle()`、`create_session`、`resume_session`、`submit_idle`、`cancel_turn`、`set_model_and_effort` | 通过 `agents.acp_rpc.StdioJsonRpc` 驱动 `agy acp --stdio`；`agents.antigravity_codec` 与 `agents.registry` 收口编解码与策略 |
+| `agents.queue.NativeQueue` | list、add、delete、request_interrupt | Codex 独立队列类，控制行为须准确确认；Antigravity 由桥接强制单会话 FIFO 串行排队 |
+| `controller.Controller / execution.Execution / execution_control` | prepare、execute、restore；submit、dispatch、reconcile、`handle_control` | 选择事务与执行／恢复／微信控制分工；外部结果不能由本地标记推导 |
+| `native_controls.NativeControls / control_journal.ControlJournal` | `/model`、`/fast`、`/codex status`、`/agy status`、`/agy restart`、`/agent status` 与私有意图持久化 | 双后端共用 `native-controls/` 短 lease 持久化意图，未知不重放 |
 | `runtime_state.RuntimeState` | task_intent、task_update、task_finish、claim_reply、finish_reply 等 | 同一有界工作执行器；SQL 和外部网络不混事务 |
 
 真实文件入口见[需求追溯](requirements-traceability.md)。原生 request ID 保留整数／字符串类型区别；墙钟用于持久化与显示，进程内期限同时使用单调时钟，不依靠本地时间猜双端先后。
@@ -67,7 +69,7 @@ PRJ01 自 0.1.11 新增注册服务与仅当前 UID 可访问的本地 IPC；桥
 | unknown | 不知道独立执行结果，只读对账；不能自动重投输入 |
 | 占用 waiting／holding／released | 独立于 task.state，以严格证据与 revision 审计转换；释放不改写 unknown |
 
-准入按同会话顺序、注册项目和 Git common directory 核验，避免本服务跨会话冲突；不承诺锁住外部客户端。实际容量以[账本](state-schema.md)为准。微信与[桌面专用入口](desktop-queue-contract.md)共享原生队列，原 TUI 的 Enter／Tab 不纳入统一入口。
+准入按同会话顺序、注册项目和 Git common directory 核验，避免本服务跨会话（含跨 Codex 与 Antigravity 后端）仓库冲突；不承诺锁住外部客户端。实际容量以[账本](state-schema.md)为准。Codex 后端由微信与[桌面专用入口](desktop-queue-contract.md)共享原生队列，原 TUI 的 Enter／Tab 不纳入统一入口；Antigravity 后端由桥接按 `received` 顺序单会话 FIFO 串行派发，按需唤醒或 `session/resume` 失败直接标 `failed` 而非误锁 `unknown`。
 
 ## 6. 双端审批与追问
 
@@ -127,7 +129,7 @@ V01 至 V08 的真实关卡不能由替身代替。自然上下文失效触发�
 
 ## REC01：占用恢复接口
 
-自动核验与 `admission-report / admission-release` 共享准确终态、提交／队列、revision 和审计判定。默认只读，apply 要求消费者停止、准确报告摘要和理由，无 force。释放不改变 unknown、原目标或旧输入；等待提示不按期限解锁。见[运维入口](operations.md#rec01-候选的准入诊断与受控切换)。
+自动核验与 `admission-report / admission-release` 共享准确终态、提交／队列、revision 和审计判定。默认只读，apply 要求消费者停止、准确报告摘要和理由，无 force：Codex 仍须连接受支持原生对象核验终态与队列，Antigravity 在持有消费者锁确认桥接与受管子进程已停止并核验任务标识与目录后写入 `operator_verified_antigravity` 审计证据释放占用（混批拒绝）。释放不改变 unknown、原目标或旧输入；等待提示不按期限解锁。见[运维入口](operations.md#rec01-候选的准入诊断与受控切换)。
 
 ## ASK01 已确认施工契约
 

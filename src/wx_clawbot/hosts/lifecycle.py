@@ -1,7 +1,6 @@
 """A replaceable iTerm2 connection; authentication never blocks the event loop."""
 
 import asyncio
-import os
 from pathlib import Path
 
 from .connection import close_connection
@@ -105,7 +104,7 @@ class ItermBackend:
         if code or len(output.split()) != 1:
             raise HostUnavailable("process")
         try:
-            identity = read_process(int(output.strip()))
+            identity = await asyncio.to_thread(read_process, int(output.strip()))
         except ValueError:
             identity = None
         if identity is None or Path(identity.executable).name != "iTerm2":

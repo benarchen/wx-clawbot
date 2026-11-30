@@ -1,57 +1,109 @@
 # wx-clawbot 项目规范
 
-## 定位与边界
+## 项目定位与核心功能
 
-本项目通过微信选择本机多个项目中的准确 Codex 原生对话，iTerm2 用于可见创建与桌面操作。继承环境生效的全局规范；此处只维护项目特有规则。首版使用 Python、asyncio、iTerm2 官方 SDK、Codex 原生协议与标准库 SQLite。
+通过本人微信选择本机多个注册项目中的准确 Codex 或 Antigravity（`agy`）原生对话，提交任务、接收结果并处理交互的 macOS 单用户桥接工具。技术栈为 Python 3.14、`asyncio`、iTerm2 官方 SDK、Codex 原生协议、Antigravity `agy acp --stdio` 与标准库 SQLite。
 
-- 桥接必须连接所选准确原生运行时和 native thread；禁止复制历史、另开后台会话或伪造成功回执替代接入，不从 notLoaded 存档恢复对象冒充持续接入。
-- 普通消息以微信明确选中的原生 thread 为目标，派发前核对原生代次、准确 thread／native session、注册项目 cwd、加载状态与接入能力。桌面焦点、会话切换、终端或进程退出不自动改投；准确原生对象仍可核验时允许继续，卸载／断连或证据不足时明确提示，未知不重放。首次后台选择以项目限定的原生列表、准确身份与订阅确认为依据，不宣称对应某个当前显示的窗口，也不从标题、目录或时间猜 thread。可见新建仍须核验自有启动进程回执和唯一原生握手；宿主来源不得伪造。TGT02 的规范先行、无读屏实现与验收状态见[施工清单](goals/20261107-1453-native-session-no-footer.md)和 ROADMAP，不自动修改 Codex 全局显示设置。
-- 不读取、参考、复用或修改 openclaw-local 的代码、配置、凭据和服务；两项目完全独立。
-- 桥接程序不自动修改 Codex 全局配置、认证、Skills、插件或模型。W02／W05 中的信任与状态栏设置是当次明确授权的历史操作，不是持续许可；记录分别见 [W02](goals/20261024-1653-w02-native-session.md)与 [W05](goals/20261025-0906-w05-project-routing.md)。当前接入不依赖状态栏 ID，显示偏好由本人决定。真实测试仅使用专用终端，先用两个临时项目；真实业务项目测试须有对应授权。
-- 首版只实现 Codex；不提前建设 Web UI、云服务、多用户、群聊或多 Agent 编排。IMG01 本次交付本人入站的单张静态 JPEG／PNG，通过原会话原生队列处理；同消息图文经本人明确后置，保留为 ROADMAP 待办。其他媒体和图片结果回传仍不在范围内，具体边界与验收见 [IMG01 施工清单](goals/20261028-1135-image-input.md)。
+- 微信本人绑定、项目注册管理与多 Agent 会话路由（`/focus` 输入目标、`/attach` 独立观察、`/sessions` 纯查询、`/unfocus` 退焦），iTerm2 仅用于 Codex 可见创建与桌面操作。
+- Codex 原生队列与 Antigravity 零常驻待机／按需单飞拉起／空闲与安全间隙回收及桥接串行队列，跨 Agent 共享仓库级占用互斥锁。
+- 文本与单张静态 JPEG／PNG 入站、同步审批／追问与异步追问补充、按微信选中会话生效的控制命令（`/model`、`/fast`、`/agy restart`、状态查询）。
+- 独立非 editable 冻结制品运行与用户级托管，开发检出与本机正式运行路径严格隔离。
+- 范围边界：单用户本机工具，不建设 Web UI、云服务、多用户、群聊或多 Agent 编排；同消息图文、多图／其他媒体及图片结果回传不在当前范围。
 
-## 结构与文档权威
+## 核心目录结构
 
-- `src/wx_clawbot/`：按实际职责逐步增加 CLI、宿主、Agent、通道与状态模块，不创建无行为的框架层。
-- `src/wx_clawbot/channels/`：微信 HTTPS 协议、本人绑定及通道状态；不执行 Agent 任务，不自行选择项目／thread，不访问其他项目凭据。
-- `tests/`：离线单元与契约测试；真实接口测试显式执行，不自动操作微信或用户终端。`tests/fixtures/` 仅放脱敏的最小协议样本。
-- `config/`：无身份、无密钥的模板；真实配置与数据在用户指定的私有运行目录。
-- `scripts/`：项目离线检查与制品准备入口；默认不连接微信／原生运行时、不操作用户终端或生产服务。真实原生验证仍放 `tests/integration/`，生产切换按运维操作卡明确执行。
-- `docs/`：设计、接口证据与使用说明；`docs/reference/` 为未独立验证的截图参考。
-- `docs/diagrams/`：从架构文档 Mermaid 派生的 SVG，源码仍只维护在架构文档；不手工修改派生图或嵌入系统字体，变更后重新渲染并复查。
-- `goals/implementation-plan.md`：W00 至 W08 的依赖、范围和验收要求；带时间文件保存每个 Goal 的施工定义与交付证据。
-- `.tmp/<task-slug>/`：本次任务的临时数据，不作为正式实现或文档依赖。
-- `.codex-attachments/`：工具管理的本地会话附件，可能含私人截图；排除版本控制，不作为正式实现或文档依赖。
-- 本文件是项目规则唯一内容源；[产品设计](docs/product-design.md) 定义 P01 至 P14，[开发契约](docs/development-contracts.md) 定义 V00 至 V08。[README](README.md) 只写真实能力和使用方法；[ROADMAP](ROADMAP.md) 是唯一进度源。
-- 文档阅读路线、现行／历史分类与维护触发见 `docs/README.md`；开发接手见 `docs/development.md`，验证入口见 `docs/testing.md`。产品需求、当前架构、协议兼容、账本、命令及运维各由对应专题维护，其他页面只做必要摘要和链接，不复制白名单或进度。
-- 每次功能优化、修复或迭代收尾时，必须按 `docs/README.md` 的维护触发同步更新所有受影响文档，并对照需求、源码、测试及适用版本证据完成跨文档核对；不为未受影响文档制造改动。重点核对实际行为、能力边界、版本、验证结论和发布／部署状态，清理现行摘要的失效表述，明确历史记录的适用时点。交付时说明文档更新范围、核对与验证结果及未覆盖项，并同步 ROADMAP；未完成对应核对不得宣称文档已同步完成。
-- 文档核对须区分设计、实际实现、离线／真实原生／手机验收与本机部署。保留既有 P／V 编号、被引用的路径和标题锚点；历史 Goal、验证失败和截图参考不改写成现行成功。涉及共同事实时逐主题复查所有现行消费者；架构图改变须实际渲染与视觉检查，文档机械检查不能代替语义核对。
-- 本项目自有代码和文档采用根目录 `LICENSE` 中的 MIT 许可；第三方依赖及参考资料保持原授权，清单与发行边界见根目录 `THIRD_PARTY_NOTICES.md`。新增依赖、引入第三方代码或改变分发形态时复核许可，不将项目 MIT 声明当作依赖改授权或完整组合产品可闭源发行的证明。
+```text
+wx-clawbot/
+├── src/wx_clawbot/        # 桥接核心实现（CLI、路由、执行调度、SQLite 账本与托管）
+│   ├── agents/            # Codex 原生协议与 Antigravity ACP 协议／生命周期管理
+│   ├── channels/          # 微信 HTTPS 协议、本人绑定与媒体通道（不含路由／Agent 逻辑）
+│   └── hosts/             # iTerm2 连接、生命周期与 Codex 可见会话握手
+├── tests/                 # 离线单元与契约测试；fixtures/ 存脱敏样本；integration/ 存显式真机／合成验收入口
+├── scripts/               # 离线检查（check.py）与冻结制品构建（build_release.py），不连接微信／原生／生产服务
+├── config/                # 无身份、无密钥的配置与托管模板（真实配置与数据存于私有状态根）
+├── docs/                  # 现行产品、架构、专题契约、运维与验收文档（diagrams/ 存 Mermaid 派生 SVG）
+└── goals/                 # 各阶段 Goal 施工清单与历史交付记录
+```
 
-## 工作流与验证
+## 核心工作流
 
-- NCM01 原生命令适配按[施工清单](goals/20261109-2349-native-control-commands.md)和[专题](docs/native-controls.md)分层验收；显式设置命令只控制微信选中准确原生 thread 的后续设置，不修改全局默认。原生写入门禁、忙碌／竞争和真实生效证据未通过时拒绝写请求；不将 slash 文本转为普通任务或终端按键。
-- NCM01 本人已接受原生竞争边界：拒绝已知忙碌／排队并协调桥接自身操作，不承诺桌面检查后并发或既有队列的原子保护；冲突／未知明确提示且不回滚／重放。Fast 只证明原生设置确认，不承诺实际请求档位、提速或计费，完整条件仍以施工清单为准。
-- NCM01 模型修改统一 `/model set <模型名称> [推理强度]`；省略使用当次模型目录默认，不继承当前值或猜全局默认。模型／推理联合请求须同时核验两值、保留其他字段，不承诺原子写；旧单字段候选证据不扩写为新语法已验收。原生结果含未支持的展示／审核指令时不得直接转发正文，应提示在原生客户端查看。账号额度与会话 token 分列，额度仅从同运行时只读快照取得，不猜适用模型、不刷新认证／切账号或执行额度操作。
+分支采用 `dev`／`main`：实现与阶段提交在 `dev`，经核验的发布内容正常合并至 `main` 并打固定 annotated tag，再同步双分支与 tag；未验收实现不直接进入 `main`。同一时间只推进一个 Goal，默认不委派。
 
-- PRJ01 项目管理按[施工清单](goals/20261108-2048-project-management.md)及[专题契约](docs/project-management.md)实施；计划／已验证／已部署状态分开。注册仅维护已有目录关联，查询无副作用；双端共用单份私有清单，成功须持久化及当前运行态一致。取消注册不得绕过输入／观察／任务／占用保护，不删除业务目录或历史，不自动重扫注册；不将注册范围当系统沙箱。
-- 分支采用 `dev`／`main`：经核验的最小工程基线可先落在 `main`，实现与阶段提交在 `dev`；通过对应发布验收后合并至 `main`，再推送两个分支。未验收实现不直接进入 `main`；收尾触发及授权范围见[标准收尾](#标准收尾)。
-- 同时只执行一个 Goal，先保存目标、边界、检查点、关键失败路径和验收方法，再创建原生 Goal；交付并通过对应关卡后才能完成。默认不委派。
-- HOST01 宿主恢复按[专用施工清单](goals/20261029-1038-host-lifecycle-recovery.md)实施：微信通道不依赖宿主就绪；后台只重连已运行的 iTerm2，合法 `/cd`、`/new` 可按需拉起。`/sessions` 为纯查询，仅刷新列表快照，不改变输入目标、观察订阅或任务，不启动宿主、恢复选择或触发任务对账；退出输入目标明确使用 `/unfocus`。宿主与原生连接代次分别核验，恢复不重放任务或创建动作，不修改全局设置，不把重新打开窗口视为原会话恢复。
-- 冷启动修复只调整桥接显式拉起 iTerm2 的入口，可使用退出即失效的进程参数，仅抑制默认启动窗口；不得改写持久偏好或覆盖用户恢复策略、后续 Dock 打开窗口行为。须真实冷启动验证后才声明该体验已解决。窗口仍由 SDK 明确创建并核验自有进程与唯一原生握手；不猜测接管或关闭普通 Shell，用户恢复窗口不当作冗余窗口。
-- 桥接自身的用户级托管与私有日志按[进程恢复记录](docs/validation/bridge-supervision.md)实施；仅管理本项目 Label，保留单消费者、正常停止和未知任务不重放语义，不托管或重启 Codex／iTerm2。
-- ENG01 运行隔离采用独立版本目录和非 editable 制品；开发检出与正式运行路径分离，父子进程核对同一 release manifest。不得原地更新正在运行的版本目录或通过开发路径补充生产导入；schema 不兼容时禁止用旧备份覆盖已有新写入，具体切换与恢复以运维操作卡为准。
-- 项目规则采用本人已确认的[原生限制契约](docs/project-rules.md#已确认的原生限制契约)：桥接复验准确会话与 cwd，不承诺项目规则逐轮刷新、变化检测或自动阻断。规则变更后由本人明确新建可见会话并复验来源；旧队列不自动迁移、取消或重放，不用文件摘要或模型复述冒充原生加载证明。
-- 微信客户端由本人手动操作；除本人针对具体动作主动要求外，Agent 不通过 UI 自动打开、切换、点击、输入、复制或登录微信，不自动接受提示、更新或重试退出后的客户端。显示／复制验收使用本人提供的截图和文本；额外测试消息须取得具体发送授权。此限制不要求停止已经授权运行的桥接，不把客户端退出无证据归因于风控。
-- 核心动态关卡必须真实执行，模拟测试不能替代 V01 至 V08；W02、W03 未通过不扩大核心功能建设。
-- 真实验收默认只使用一个专用 iTerm2 窗口、至多两个清楚命名的测试标签；按阶段替换，避免累积窗口。记录所拥有的窗口／终端身份，清理仅限已确认归属且任务终态已核对的测试会话，保留用户工作会话。用户主动关闭后，新会话必须重新核验并标记为新一轮，不能沿用旧端点或冒充原会话未变。
-- 排队与交互以原生运行时为裁决点。未知执行状态不自动重放；投递重试不能重新执行任务。`/focus` 选择普通消息目标，`/attach` 独立订阅桌面主动任务，`/detach` 只退订；以[命令契约](docs/command-contract-proposal.md)为准，未获得真实订阅确认不返回成功。
-- REC01 按[准入恢复清单](goals/20261103-0020-admission-recovery-closeout.md)分离任务结果与仓库占用：先按原有严格条件恢复可确认的结果，再处置剩余占用；unknown 不自动重放，释放不改写未知结果，也不终止后续分页结果对账。占用只能根据准确原生终态与完整提交／队列核验释放，历史只读核验不授予新路由资格；超时、窗口关闭或空队列均不能单独解锁，异常处置须走带审计的正式入口，不直接改库清锁。
-- 已核验的原生订阅收到审批／追问时，通知与交互保留绑定到该订阅的准确 thread，不因原生弹窗遮住状态栏重新发现或猜测身份；这不授予新路由／任务派发资格，新任务仍须完整复验。
-- ASK01 异步问题采用本人确认的补充模式：结构化通知与准确原 turn 的补充答复不等于暂停或审批；桥接持久化单次提交，不承诺跨客户端首答互斥。已知外部输入使旧入口失效，竞争或不确定结果明确提示；答案作为新输入须完整复验原身份。只有预先登记且准确匹配的答案可纳入辅助输入，其他合并输入仍保持 unknown；完整边界见[施工清单](goals/20261103-1038-async-question-bridge.md)。
-- 首版桌面忙碌排队使用专用入口，与微信共享 daemon 队列；原 TUI 的 Enter／Tab 保持原生语义，不作为统一排队入口。正式操作与后续改造依据见 [桌面排队契约](docs/desktop-queue-contract.md)。
-- 项目内使用 `.venv` 和精确依赖锁。基础验证入口为 `.venv/bin/python -m unittest discover -s tests -v`、`.venv/bin/python -m compileall -q src tests`、`git diff --check`；检查测试数量非零。真实接口验证记录版本、步骤、实际结果及脱敏证据。
-- 每次提交前同步受影响文档、运行必要验证并检查公开内容。真实配置、密钥、身份、消息、数据库、日志、会话和私人路径不得进入提交或历史。
+```text
+[1] 需求与契约确认（PRD／专题契约／Goal 施工清单）  ->  docs/README.md
+ |
+ v
+[2] dev 实现与离线验证（定向回归 + scripts/check.py）  ->  docs/testing.md
+ |
+ v
+[3] 真实原生／真机验收（按需，须专用资源与本人确认）  ->  docs/testing.md
+ |
+ v
+[4] 标准收尾（文档核对 -> dev 提交 -> 冻结制品 -> main 合并与 tag -> 本机切换）  ->  AGENTS.md#标准收尾
+```
+
+## 文档入口
+
+- 项目说明与使用手册：[README.md](README.md)（只写真实可用能力与用法，按需读取）
+- 当前进度与验证快照：[ROADMAP.md](ROADMAP.md)（唯一进度源，跨阶段接手或更新进度前读取）
+- 文档导航与维护触发：[docs/README.md](docs/README.md)（阅读路线、现行／历史分类与跨文档同步规则）
+- 开发接手与测试验收：[docs/development.md](docs/development.md)、[docs/testing.md](docs/testing.md)
+- 产品、架构与开发契约：[docs/product-design.md](docs/product-design.md)（P01--P14）、[docs/architecture-design.md](docs/architecture-design.md)、[docs/development-contracts.md](docs/development-contracts.md)（V00--V08）
+- 核心专题契约：[docs/protocol-baseline.md](docs/protocol-baseline.md)、[docs/command-contract-proposal.md](docs/command-contract-proposal.md)、[docs/native-session-identity.md](docs/native-session-identity.md)、[docs/native-controls.md](docs/native-controls.md)、[docs/async-questions.md](docs/async-questions.md)、[docs/desktop-queue-contract.md](docs/desktop-queue-contract.md)、[docs/session-notifications.md](docs/session-notifications.md)、[docs/image-input.md](docs/image-input.md)、[docs/project-management.md](docs/project-management.md)、[docs/state-schema.md](docs/state-schema.md)
+- 运维、安全与许可：[docs/operations.md](docs/operations.md)、[SECURITY.md](SECURITY.md)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+
+## 约定与注意事项
+
+- **环境与依赖**：使用 macOS、Python 3.14（`>=3.14,<3.15`）、项目 `.venv` 与带完整哈希的 `requirements.lock`（构建后端锁定 `setuptools==80.9.0`）；不放宽版本范围或绕过哈希锁，版本变更后须在 `.venv` 刷新 editable 元数据，不手改 `egg-info`。
+- **路由与会话身份**：普通消息以微信明确选中的原生会话为目标，派发前核对原生代次、准确身份、注册 cwd、加载状态与接入能力；桌面焦点切换或关窗不自动改投，不从标题、目录或时间猜会话。用户主动关闭后，新会话须重新核验为新一轮，不沿用旧端点。
+- **查询与订阅隔离**：`/sessions` 为纯查询，不改目标／订阅、不启动宿主、不触发对账；退出输入目标用 `/unfocus`，`/attach`／`/detach` 独立管理观察订阅，未获真实订阅确认不返回成功。已核验订阅收到审批／追问时保留原准确会话绑定，不因遮挡重扫猜身份，也不授予新路由／派发资格。
+- **队列、占用与恢复**：排队与交互以原生运行时／桥接裁决点为准，桌面忙碌排队走专用入口（原 TUI 的 Enter／Tab 保持原生语义）。任务结果与仓库占用分离核验，释放占用不改写未知结果也不终止后续分页对账，仅依据准确终态与完整提交／队列核验（历史只读核验不授予新路由资格，超时、关窗或空队列不能单独解锁），异常须走 `admission-release` 审计入口，不直接改库清锁。
+- **控制命令与额度**：`/model set <模型名称> [推理强度]`、`/fast` 等仅作用于微信选中会话，忙碌、竞争或写入门禁未通过时拒绝写请求，不将 slash 文本转为普通任务或终端按键。省略推理强度取当次模型目录默认（联合请求须同核两值并保留其他字段）；`/fast` 仅证原生设置确认，不承诺实际档位或提速；账号额度与会话 token 分列，仅取同运行时只读快照，不刷新认证或切账号；不支持的展示／审核指令不直接转发正文。
+- **异步追问**：采用补充模式（不等于暂停或审批，不承诺跨端首答互斥）；仅预先登记且准确匹配的答案可纳入辅助输入，已知外部输入使旧入口失效，其他合并输入仍保持 `unknown`。
+- **宿主与可见启动**：微信通道不依赖 iTerm2 就绪；后台只重连已运行 iTerm2，仅合法 `/cd`／`/new` 按需拉起（冷启动仅可用退出即失效进程参数抑制默认空窗，不写持久偏好）。可见新建须核验自有启动进程回执与唯一原生握手，宿主来源不得伪造；不猜测接管或关闭普通 Shell，用户恢复窗口不视为冗余窗口。
+- **Antigravity 与托管**：`agy acp --stdio` 采用零常驻待机、按需单飞拉起与空闲／安全间隙回收，活跃任务与待处理审批绝不误杀。用户级托管仅管理本项目 Label，不托管或重启 Codex／iTerm2。
+- **项目管理与规则契约**：注册仅维护已有目录关联，双端共用单份私有清单且须持久化与运行态一致；取消注册不得绕过占用保护，不删业务目录或历史，不自动重扫，不将注册范围当作系统沙箱。项目规则采用[原生限制契约](docs/project-rules.md#已确认的原生限制契约)，不承诺逐轮热更新或变化检测，不用摘要／复述冒充原生加载证明。
+- **派生产物、文档与许可**：`docs/diagrams/` 的 SVG 仅从 `docs/architecture-design.md` 的 Mermaid 派生，禁止手改或嵌入系统字体，改后须重新渲染并视觉核查；`docs/reference/` 仅作参考，`.codex-attachments/` 排除版本控制。迭代收尾须按 [docs/README.md](docs/README.md#维护触发与核对) 同步受影响文档并做语义与共同事实核对，区分设计、实现、离线／原生／手机验收与本机部署，保留 P／V 编号、被引用路径和标题锚点。自有代码与文档采用 MIT，第三方依赖保持原授权（如 `iterm2` SDK 为 GPLv2+），新增依赖或变更分发前复核 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+## 项目红线
+
+- **严禁伪造接入与自动重放**：禁止复制历史、另开后台会话、从 `notLoaded` 存档恢复对象冒充持续接入或伪造成功回执；`unknown` 状态绝不自动重放，投递重试不得重新执行任务。
+- **严禁跨项目读取与敏感信息入库**：绝不读取、参考、复用或修改 `openclaw-local` 的代码、配置、凭据与服务；真实配置、密钥、身份、消息、数据库、日志、会话与私人路径不得进入代码、fixture、提交或历史。
+- **严禁擅自修改宿主与全局环境**：桥接与测试不自动修改 Codex／Antigravity 全局配置、认证、Skills、插件、模型、显示偏好或 iTerm2 持久偏好。
+- **严禁自动化操作微信客户端**：微信客户端由本人手动操作；除本人针对具体动作主动要求外，Agent 不得通过 UI 自动打开、切换、点击、输入、复制、登录、接受弹窗或重启微信；额外测试消息须取得具体发送授权，不把客户端退出无证据归因于风控。
+- **严禁污染正式运行态与用户终端**：正式运行采用独立非 editable 版本目录并核对同一 release manifest，禁止原地更新运行中目录或以开发路径补充生产导入；schema 不兼容时禁止用旧备份覆盖已有新写入。真实原生测试须取得授权，默认仅用 1 个专用 iTerm2 窗口、至多 2 个命名测试标签及临时项目（涉及真实业务项目须单独授权），清理仅限已确认归属且终态核对完毕的测试资源，不触碰用户工作会话；离线／模拟测试不得替代真实原生或手机真机验收。
+
+## 常用命令与验证
+
+安装与开发诊断：
+
+```bash
+python3.14 -m venv .venv
+.venv/bin/python -m pip install --require-hashes -r requirements.lock
+.venv/bin/python -m pip install --no-deps -e .
+.venv/bin/wx-clawbot doctor --config /absolute/path/to/private/config.json
+```
+
+日常局部改动（定向单测或纯文档校验）：
+
+```bash
+.venv/bin/python -m unittest discover -s tests -p 'test_<module>.py' -v
+.venv/bin/python -I -c 'from pathlib import Path; import runpy; runpy.run_path("scripts/check.py").get("documents")(Path.cwd())'
+git diff --check
+```
+
+跨模块核心改动或发布前（全量离线校验，报告写入 `.tmp/check/`，须测试数非零且无跳过）：
+
+```bash
+.venv/bin/python scripts/check.py
+# 或分步执行：
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -m compileall -q src tests scripts
+.venv/bin/python -m pip check
+git diff --check
+```
+
+真实原生与手机真机验收入口不自动执行，按需与前置条件见 [docs/testing.md](docs/testing.md)。
 
 ## 标准收尾
 

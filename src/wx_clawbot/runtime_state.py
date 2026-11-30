@@ -298,18 +298,35 @@ class RuntimeState(AsyncQuestionStore, OccupancyStore, ChannelState):
             return result
         return await self._call(read)
 
-    def _stale_interactions(self, generation=None):
+    def _stale_interactions(self, generation=None, method=None):
         with transaction(self.db):
             clause = "state NOT IN ('resolved','stale')"
-            args = ()
+            args = []
+            select_clauses = []
+            select_args = []
             if generation is not None:
                 clause += " AND generation=?"
-                args = (generation,)
-                public_ids = [row[0] for row in self.db.execute("SELECT public_id FROM interactions WHERE generation=?", args)]
+                args.append(generation)
+                select_clauses.append("generation=?")
+                select_args.append(generation)
+            if method is not None:
+                clause += " AND method=?"
+                args.append(method)
+                select_clauses.append("method=?")
+                select_args.append(method)
+            public_ids = []
+            if select_clauses:
+                public_ids = [
+                    row[0]
+                    for row in self.db.execute(
+                        "SELECT public_id FROM interactions WHERE " + " AND ".join(select_clauses),
+                        tuple(select_args),
+                    )
+                ]
             self.db.execute("UPDATE interactions SET state='stale',updated_at=? WHERE " + clause, (time.time(), *args))
             # v1 prompts had no interaction table. Their generated IDs still identify
             # them, and the old connection cannot accept a reply after reopening.
-            if generation is None:
+            if not select_clauses:
                 self.db.execute("""UPDATE outbox SET state='superseded' WHERE state='pending'
                     AND id GLOB 'r-[0-9a-f]*-prompt*'""")
             else:
@@ -320,8 +337,8 @@ class RuntimeState(AsyncQuestionStore, OccupancyStore, ChannelState):
         """Wait until all previously enqueued worker calls have completed."""
         await self._call(lambda: None)
 
-    async def stale_interactions(self, generation=None):
-        await self._call(self._stale_interactions, generation)
+    async def stale_interactions(self, generation=None, *, method=None):
+        await self._call(self._stale_interactions, generation, method)
 
     async def native_disconnected(self, *, agent=None):
         """Preserve intent and receipts; never replay an uncertain native call."""

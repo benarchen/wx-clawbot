@@ -18,7 +18,7 @@ remove 在该项目有输入目标、观察、已接收／预留任务、选择�
 
 旧格式示例保留在[原模板](../config/config.example.json)，新格式示例见[注册模板](../config/project-registry.example.json)。推荐让 init 生成新配置及请求记录，不手工填修订。旧版 0.1.10 不能使用新模板；制品版本和源码摘要须分别核对。
 
-单份配置为注册权威来源。兼容旧 `{"projects":[...]}`，新格式采用 `version:1`、`workspace_root`、`revision`、`projects` 和最近 `operations`；不迁移 SQLite。旧格式启动不自动写；不存在的配置只有显式 init apply 可以创建。新格式容许零项目及失效目录，失效通过 list／check 呈现，派发仍严格核验真实路径。别名和真实目录唯一，拒绝重复 JSON 键与未知字段。
+单份配置为注册权威来源。兼容旧 `{"projects":[...]}`，新格式采用 `version:1`、`workspace_root`、`revision`、`projects` 和最近 `operations`；新旧两种格式均支持可选顶层字段 `default_agent`（`codex`、`agy` 或 `antigravity`，默认 `codex`，写回配置时自动保留），不迁移 SQLite。旧格式启动不自动写；不存在的配置只有显式 init apply 可以创建。新格式容许零项目及失效目录，失效通过 list／check 呈现，派发仍严格核验真实路径。别名和真实目录唯一，拒绝重复 JSON 键与未知字段。
 
 资源边界：配置至多 64 KiB、256 个注册项目，初始化至多枚举 1024 个直接目录项；超过上限拒绝完整导入，不静默截断。最近已提交管理变更保留 128 个摘要，含请求 ID、参数指纹、提交修订及取消注册的别名，不存微信正文或身份。路由快照另记 registry_revision；恢复时按取消修订撤销旧选择／受管偏好，避免取消后重新注册复活旧授权。缺少足够历史时保守拒绝恢复，不猜测。预览摘要绑定生成时刻、原配置摘要、总目录与候选 inode／路径状态；十分钟过期或任何身份变化拒绝提交。
 

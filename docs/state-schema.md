@@ -2,7 +2,7 @@
 
 本文件说明程序自有私有账本，状态以 [ROADMAP](../ROADMAP.md) 为准。真实业务项目数据库与 Codex 历史不属于升级对象。
 
-当前代码 `0.1.15` 使用 schema 6，延续 ASK01 已备份并显式升级的结构；具体本机加载状态见[部署证据](validation/local-release.md)。路由 JSON 快照 version 2 是独立格式，不是 SQLite schema 版本，见[身份契约](native-session-identity.md)。升级链支持 1／2／3／4／5→6；下方带旧版本的章节保存历史演进，不能当作当前部署版本或重复执行操作卡。
+当前代码 `0.2.2` 使用 schema 6，延续 ASK01 已备份并显式升级的结构；具体本机加载状态见[部署证据](validation/local-release.md)。路由 JSON 快照 version 2 是独立格式，不是 SQLite schema 版本，见[身份契约](native-session-identity.md)；0.2.0 多 Agent 架构在 `tasks.target` 与 `routes.snapshot` 中兼容写入可选 `agent` 字段（`codex` 缺省省略、`antigravity` 显式写入），不升级 schema 6 或快照 version 2。升级链支持 1／2／3／4／5→6；下方带旧版本的章节保存历史演进，不能当作当前部署版本或重复执行操作卡。
 
 ## 当前结构总览
 
@@ -71,7 +71,7 @@ migrate-state 默认只读。升级 1 或 2 时，先停止前台并取得原消
 - 路由切换先取得原生订阅确认，再持久化候选快照，提交后才用于后续普通消息。失败恢复原选择的订阅；无法恢复或落库失败则停止前台处理，不能返回切换成功。重启重新发现并核验完整稳定会话 ID 与 thread，旧列表序号不恢复。
 - 交互记录固定原始 ID 类型、连接代次、项目目标、操作和期限。答复 sending 意图在原生发送之前提交；电脑抢先处理、持久化期间过期、断连或不确定发送均不能重新授权。恢复不回答旧请求，原生 resolved 是处理确认。
 - received 明确表示已记录且尚未调用原生提交，跨会话冲突时在此等待；可撤销这类本地等待。程序恢复后仅对完整身份复验通过的 received 继续准入。dispatching、queued、running、stopping 重启先归为 unknown；以原生 queue／client／thread／turn 核对，缺少记录不表示未执行，恢复路径不调用 queue/add。
-- 准入保留同会话 FIFO，以 Git common directory 识别同仓库及 worktree；没有 Git 仓库时按注册项目根目录隔离。最多两个桥接活动项目、同项目或仓库只允许一个桥接会话持有未结束任务。检测到其他桌面会话活动时暂停新增派发；不能阻止独立客户端自行启动任务。每会话最多十条桥接排队／准入等待，活动占用（waiting／holding）最多 128 条，released unknown 不计入，不能用截断后的任务视图作互斥判断。
+- 准入保留同会话 FIFO，以 Git common directory 识别同仓库及 worktree（跨 Codex 与 Antigravity 共享同一仓库级占用互斥锁）；没有 Git 仓库时按注册项目根目录隔离。最多两个桥接活动项目、同项目或仓库只允许一个桥接会话持有未结束任务。检测到其他桌面会话活动时暂停新增派发；不能阻止独立客户端自行启动任务。每会话最多十条桥接排队／准入等待（Antigravity 无原生队列，由桥接强制单会话 FIFO 串行派发），活动占用（waiting／holding）最多 128 条，released unknown 不计入，不能用截断后的任务视图作互斥判断。
 - 每次新准入与等待释放前重新发现已注册项目的当前会话，不能依赖上次列表遗漏后来出现的桌面活动；这不改变用户已经选择的列表快照与冻结目标。运行中停止先持久化 stopping 意图，再调用原生中断，回执与完成竞争时以真实终态为准。
 - 原生队列满是已知未提交失败；原生队列删除与运行中断仍要求各自的确认。准入等待的本地撤销不冒充原生取消回执。
 - 每次 HTTP 发送前原子登记尝试及其上下文，发送终态与 Outbox 同事务。发送 unknown 不自动重试；操作员若明确允许可能重复送达，才可准备独立尝试，最多三次，总是沿用原结果而不调用执行。成功消息 ID 与业务错误同时出现时保守记为 unknown，这是本项目的安全判定，不声称服务端提供了该组合的幂等保证。
@@ -131,7 +131,7 @@ ASK01 的 schema 6 新增 async_questions 及 async_turn／async_active／async_
 
 ## NCM01 控制意图文件（开发候选）
 
-标题保留既有链接；此数据格式自 0.1.12 纳入源码，部署状态见 ROADMAP。
+标题保留既有链接；此数据格式自 0.1.12 纳入 Codex 设置写入，自 0.2.0 起 Antigravity `/model set` 对称共用同一 `<state-dir>/native-controls/` 目录与 `ControlJournal` 持久化意图协议，部署状态见 ROADMAP。
 
 保持 schema 6 和既有表结构。`<state-dir>/native-controls/<sha256(message_id)>.json` 是私有设置操作记录，不是 SQLite 表、Agent 任务或原生设置缓存。format 1 包含 key／fingerprint、准确 target（桥接会话／原生 thread／native session／cwd／代次）、before、显式字段映射 setting、reasoning_source、phase、时间及终态冻结 reply；成功还记录 after 和 settings_event。该记录只用于至多一次发送及核对，不覆盖任何原生值。
 
