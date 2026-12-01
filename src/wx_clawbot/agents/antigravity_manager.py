@@ -14,7 +14,13 @@ from typing import Any, Awaitable, Callable
 
 from ..config import forbidden
 from .antigravity import AntigravityConnection, IDLE_TTL_SECONDS
-from .antigravity_codec import build_thread_dict, clean_title, in_hidden_temp, resolve_model_request_from_catalog
+from .antigravity_codec import (
+    DEFAULT_AGY_TITLE,
+    build_thread_dict,
+    clean_title,
+    in_hidden_temp,
+    resolve_model_request_from_catalog,
+)
 from .base import Capabilities, SubmissionReceipt
 from .rpc import ConnectionLost
 
@@ -338,7 +344,10 @@ class AntigravityManager:
             )
         else:
             existing.cwd = live.cwd
-            existing.title = live.title
+            if live.title and (live.title != DEFAULT_AGY_TITLE or existing.title == DEFAULT_AGY_TITLE):
+                existing.title = live.title
+            elif existing.title and existing.title != DEFAULT_AGY_TITLE:
+                live.title = existing.title
             existing.managed = existing.managed or live.managed
             existing.last_active_at = self.clock()
         if conn._cached_catalog:
@@ -495,7 +504,7 @@ class AntigravityManager:
         conn = self._conn
         if conn is not None and conn.runtime_identity is not None:
             live = conn._sessions.get(session.session_id)
-            if live is not None and live.title:
+            if live is not None and live.title and (live.title != DEFAULT_AGY_TITLE or session.title == DEFAULT_AGY_TITLE):
                 session.title = live.title
         return session.title
 

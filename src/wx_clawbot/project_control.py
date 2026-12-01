@@ -49,11 +49,12 @@ def validate_request(value):
             or not isinstance(value["arguments"], dict)):
         raise ProjectError("本机项目请求格式无效。")
     args = value["arguments"]
-    if (set(args) - {"name", "alias", "root", "apply", "confirm", "request"}
-            or any(not isinstance(v, str) or len(v) > 4096 or "\0" in v for k, v in args.items() if k != "apply")
-            or "apply" in args and type(args["apply"]) is not bool):
+    if (set(args) - {"name", "alias", "root", "apply", "confirm", "request", "prune"}
+            or any(not isinstance(v, str) or len(v) > 4096 or "\0" in v for k, v in args.items() if k not in {"apply", "prune"})
+            or "apply" in args and type(args["apply"]) is not bool
+            or "prune" in args and type(args["prune"]) is not bool):
         raise ProjectError("本机项目参数无效。")
-    allowed = {"list": set(), "check": {"request"}, "add": {"name", "alias", "request"},
+    allowed = {"list": {"prune", "request"}, "check": {"request"}, "add": {"name", "alias", "request"},
                "remove": {"name", "request"}, "init": {"root", "apply", "confirm", "request"}}
     if set(args) - allowed[value["operation"]]:
         raise ProjectError("项目操作不接受这些参数。")
@@ -188,7 +189,7 @@ async def project_operation(config, state_root, operation, **arguments):
         raise ProjectError("该配置或状态目录不在允许范围内。")
     root = private_directory(Path(state_root).expanduser().absolute())
     config = Path(config).expanduser().absolute()
-    if operation not in {"list", "check"}:
+    if operation not in {"list", "check"} or (operation == "list" and arguments.get("prune")):
         arguments.setdefault("request", "prj-" + uuid.uuid4().hex)
     try:
         instance = live_instance(root)
@@ -201,6 +202,22 @@ async def project_operation(config, state_root, operation, **arguments):
             if live_instance(root) is not None:
                 raise ProjectError("桥接刚刚启动，请重新核对实例。")
             store = ProjectStore(config, root)
+            if operation == "list" and arguments.get("prune"):
+                missing = store.missing_projects()
+                if not missing:
+                    result, _ = store.plan("list")
+                    return result
+                prunable, skipped = [], []
+                for project in missing:
+                    blockers = stopped_blockers(root, project.alias)
+                    if blockers:
+                        skipped.append({"alias": project.alias, "reasons": sorted(blockers)})
+                    else:
+                        prunable.append(project.alias)
+                result, payload = store.plan_prune_missing(prunable, request=arguments["request"], skipped=skipped)
+                if payload is not None:
+                    store.commit(payload)
+                return result
             result, payload = store.plan(operation, **arguments)
             if payload is not None:
                 if operation == "remove":

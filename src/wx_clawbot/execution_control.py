@@ -59,7 +59,8 @@ async def handle_control(execution, command):
         return f"答复已发送，等待原生处理确认：{record.public_id}。"
     if name == "status" and not command.argument:
         routes = execution.controller.routes
-        describe = lambda t: target_description(t) if t else "未选择"
+        display_fn = getattr(execution.controller, "_display_target", target_description)
+        describe = lambda t: (f"{display_fn(t)}（{inline_literal(t.cwd)}）" if t else "未选择")
         tasks = await execution.state.tasks(active_only=True)
         active = [f"{'桌面任务 ' if t['target'].get('source') == 'external' else '任务：'}{inline_literal(t['id'])} · {task_state(t['state'])}"
                   for t in tasks if t["state"] not in TERMINAL]
@@ -68,12 +69,22 @@ async def handle_control(execution, command):
                         if r.state == "pending" and b.clock() < r.deadline]
         delivery = await execution.state.delivery_counts()
         occupancy = await execution.state.occupancy_counts()
+        pending = delivery.get("pending", 0)
+        unknown = delivery.get("unknown", 0)
+        rejected = delivery.get("rejected", 0)
+        if pending == 0 and unknown == 0 and rejected == 0:
+            delivery_line = "回执：正常（待发 0，投递未知 0）。"
+        elif pending == 0 and unknown == 0:
+            delivery_line = f"回执：待发 0，投递未知 0（另有历史已拒绝 {rejected} 条，不影响当前使用）。"
+        else:
+            delivery_line = f"回执：待发 {pending}，投递未知 {unknown}，历史拒绝 {rejected}。"
+        async_q = await execution.async_questions.status()
         return (f"**任务总览**\n\n输入会话：{describe(routes.target)}\n\n观察会话：{describe(routes.observer)}\n\n"
                 + ("\n\n".join(active[:20]) or "暂无未结束任务。")
                 + ("\n\n" + "\n\n".join(interactions[:20]) if interactions else "")
-                + ('\n\n' + await execution.async_questions.status())
+                + ("\n\n" + async_q if async_q else "")
                 + f"\n\n历史未知且已释放占用：{occupancy.get('released_unknown', 0)} 条；结果未改写。"
-                + f"\n\n回执：待发 {delivery.get('pending', 0)}，投递未知 {delivery.get('unknown', 0)}，拒绝 {delivery.get('rejected', 0)}。")
+                + f"\n\n{delivery_line}")
     if command.argument:
         task = await execution.state.tasks(task_id=command.argument)
     else:

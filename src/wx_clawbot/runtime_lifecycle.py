@@ -13,12 +13,13 @@ from .catalog import SessionCatalog
 from .commands import CommandError, parse_command, parse_project
 from .controller import Controller, RouteCommitFailed
 from .execution import Execution
+_EXECUTION_TYPE = Execution
 from .hosts.discovery import ItermDirectory
 from .hosts.launch import native_tui_command
 from .hosts.lifecycle import HostUnavailable
 from .interactions import ACP_APPROVAL
 from .routing import RouteError
-from .runtime_discovery import discover_runtime
+from .runtime_discovery import RuntimeDiscoveryError, classify_native_error, discover_runtime
 
 
 def native_failure_report(error):
@@ -94,6 +95,7 @@ class BridgeRuntime:
         self.agy_executable, self.default_agent = agy_executable, default_agent
         self.emit = emit
         self.native_state, self.native_generation = "unavailable", 0
+        self.native_error_code = None
         self.agy_state, self.agy_generation = "unavailable", 0
         self.agy_agent = None
         self._agy_engine_tasks = []
@@ -112,6 +114,7 @@ class BridgeRuntime:
                                 self.executable, self.codex_home, host=self.host,
                                 default_agent=self.default_agent)
         controller.native_ready = False
+        controller.native_error_code = self.native_error_code
         controller.agy_enabled = self.agy_executable is not None
         controller.agy_state = self.agy_state
         controller.agy_ready = bool(self.agy_agent is not None and self.agy_agent.runtime_identity is not None)
@@ -128,8 +131,9 @@ class BridgeRuntime:
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
 
-    def _start_agy_engine(self, controller):
-        if not isinstance(controller.engine, Execution):
+    async def _start_agy_engine(self, controller):
+        await self._stop_agy_engine()
+        if not isinstance(controller.engine, _EXECUTION_TYPE):
             return
         self._agy_engine_tasks = [
             asyncio.create_task(controller.engine.run()),
@@ -165,11 +169,11 @@ class BridgeRuntime:
         async with self.transition:
             await self._stop_agy_engine()
             if not self.controller.native_ready and self.controller.agy_ready:
-                if isinstance(self.controller.engine, Execution):
-                    self._start_agy_engine(self.controller)
+                if isinstance(self.controller.engine, _EXECUTION_TYPE):
+                    await self._start_agy_engine(self.controller)
 
     def _cleanup_agy_brokers(self):
-        if isinstance(self.controller.engine, Execution):
+        if isinstance(self.controller.engine, _EXECUTION_TYPE):
             for thread_id, broker in list(self.controller.engine.brokers.items()):
                 if any(r.method == ACP_APPROVAL for r in broker.records.values()):
                     broker.disconnect()
@@ -197,6 +201,8 @@ class BridgeRuntime:
             command = parse_command(message.text)
             if command.name in {"project", "projects"} and self.project_manager is not None:
                 args = parse_project(command.argument) if command.name == "project" else {"action": "list"}
+                if args.get("action") == "list":
+                    args["prune"] = True
                 return self.project_command(message, args)
         return self.controller.prepare(message)
 
@@ -204,7 +210,7 @@ class BridgeRuntime:
         from .project_registry import ProjectError, describe
         from .config import ConfigError
         action = args.pop("action")
-        if action in {"add", "remove"}:
+        if action in {"add", "remove"} or (action == "list" and args.get("prune")):
             args["request"] = "wx-prj-" + hashlib.sha256(message.message_id.encode()).hexdigest()[:32]
         try:
             async with asyncio.timeout(30):
@@ -321,7 +327,7 @@ class BridgeRuntime:
                 if isinstance(self.controller.engine, OfflineExecution):
                     await self._stop_agy_engine()
                     self.controller.engine = Execution(self.controller)
-                    self._start_agy_engine(self.controller)
+                    await self._start_agy_engine(self.controller)
             try:
                 await self.controller.restore_agy_target()
             except Exception:
@@ -454,7 +460,7 @@ class BridgeRuntime:
         native = await CodexConnection.connect(socket)
         if Path(native.server_info["codexHome"]).resolve(strict=True) != self.codex_home:
             await native.close()
-            raise ValueError("Native runtime belongs to another Codex home")
+            raise RuntimeDiscoveryError("Native runtime belongs to another Codex home", code="codex_home_mismatch")
         return native, executable
 
     async def run(self):
@@ -472,23 +478,29 @@ class BridgeRuntime:
                 native, executable = await self.connect_native()
                 self.native_generation += 1
                 self.native_state = "ready"
+                self.native_error_code = None
                 async with self.transition:
-                    await self._stop_agy_engine()
-                    await self.controller.retire()
-                    await self.state.drain()
                     extra = {"antigravity": self.agy_agent} if self.agy_agent is not None else {}
                     catalog = SessionCatalog(self.projects, ItermDirectory(lifecycle=self.host), native,
                                              extra_agents=extra)
-                    controller = Controller(self.projects, catalog, self.state, self.starter,
-                                            executable, self.codex_home, host=self.host,
-                                            default_agent=self.default_agent)
-                    controller.native_generation = self.native_generation
-                    controller.agy_enabled = self.agy_executable is not None
-                    controller.agy_state = self.agy_state
-                    controller.agy_ready = bool(self.agy_agent is not None and self.agy_agent.runtime_identity is not None)
-                    controller.agy_generation = self.agy_generation
-                    controller.project_manager = self.project_manager
-                    engine = Execution(controller)
+                    new_controller = Controller(self.projects, catalog, self.state, self.starter,
+                                                executable, self.codex_home, host=self.host,
+                                                default_agent=self.default_agent)
+                    new_controller.native_generation = self.native_generation
+                    new_controller.native_error_code = None
+                    new_controller.agy_enabled = self.agy_executable is not None
+                    new_controller.agy_state = self.agy_state
+                    new_controller.agy_ready = bool(self.agy_agent is not None and self.agy_agent.runtime_identity is not None)
+                    new_controller.agy_generation = self.agy_generation
+                    new_controller.project_manager = self.project_manager
+                    engine = Execution(new_controller)
+                    await self._stop_agy_engine()
+                    old_controller = self.controller
+                    await old_controller.retire()
+                    if isinstance(old_controller.engine, _EXECUTION_TYPE):
+                        await old_controller.engine.close()
+                    await self.state.drain()
+                    controller = new_controller
                     self.controller = controller
                     self.pending_restore = True
                     self.host_generation = None
@@ -524,6 +536,7 @@ class BridgeRuntime:
                     return isinstance(error, (ProtocolError, RouteCommitFailed, sqlite3.Error))
                 if state_failure(exc):
                     raise
+                self.native_error_code = classify_native_error(exc)
                 report = native_failure_report(exc)
                 disconnected = report.get("error_type") == "ConnectionLost" or "ConnectionLost" in report.get("error_types", [])
                 notice_reason = "connection_lost" if native is None or disconnected else "verification_pending"
@@ -534,6 +547,7 @@ class BridgeRuntime:
                 self.notices_ready = False
                 if controller is not None:
                     controller.native_ready = False
+                    controller.native_error_code = self.native_error_code
                 async with self.transition:
                     if controller is not None:
                         await controller.retire()
@@ -543,9 +557,24 @@ class BridgeRuntime:
                     if native is not None:
                         await native.close()
                     await self.state.drain()
-                    self.controller = self.offline_controller()
-                    if self.controller.agy_ready:
-                        self._start_agy_engine(self.controller)
-                    await self.initialize(notice_reason=notice_reason)
+                    if controller is not None:
+                        await self._stop_agy_engine()
+                        self.controller = self.offline_controller()
+                        if self.controller.agy_ready:
+                            await self._start_agy_engine(self.controller)
+                        await self.initialize(notice_reason=notice_reason)
+                        if self.controller.agy_ready:
+                            try:
+                                await self.controller.restore_agy_target()
+                            except Exception:
+                                pass
+                    else:
+                        self.controller.native_error_code = self.native_error_code
+                        if not self.controller.native_ready and notice_reason is not None:
+                            snapshot = await self.state.load_routes()
+                            if self.project_manager is not None:
+                                from .project_registry import sanitize_routes
+                                snapshot = sanitize_routes(snapshot, self.project_manager.store.config)
+                            await self.state.session_notifications.begin(notice_reason, snapshot=snapshot)
             await asyncio.sleep(delay)
             delay = min(delay * 2, 15)

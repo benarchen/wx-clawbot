@@ -261,7 +261,7 @@ class RuntimeLifecycleTests(RuntimeFixture):
                             await asyncio.sleep(0)
                     self.assertFalse(self.runtime.controller.native_ready)
                     await self.command("/status")
-                    self.assertTrue(any("原生运行时：未就绪" in row for row in await self.replies()))
+                    self.assertTrue(any("Codex 运行时：未就绪" in row for row in await self.replies()))
             finally:
                 job.cancel()
                 with self.assertRaises(asyncio.CancelledError):

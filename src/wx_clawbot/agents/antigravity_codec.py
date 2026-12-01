@@ -10,13 +10,35 @@ from ..config import forbidden
 
 
 EFFORT_SUFFIXES = ("minimal", "low", "medium", "high", "xhigh", "max", "ultra")
+DEFAULT_AGY_TITLE = "Antigravity 会话"
+_DEFAULT_IMAGE_PROMPT_PREFIX = "请结合当前对话上下文分析这张图片。"
 
 
-def clean_title(value: object, default: str = "Antigravity 会话") -> str:
+def clean_title(value: object, default: str = DEFAULT_AGY_TITLE) -> str:
     if not isinstance(value, str):
         return default
     cleaned = value.replace("\ufffd", "").strip()
     return (cleaned or default)[:128]
+
+
+def summarize_title(text: object, *, limit: int = 24, default: str = DEFAULT_AGY_TITLE) -> str:
+    if not isinstance(text, str):
+        return default
+    stripped = text.strip()
+    if not stripped:
+        return default
+    if stripped.startswith(_DEFAULT_IMAGE_PROMPT_PREFIX):
+        return "图片分析"
+    first_line = next((line.strip() for line in stripped.splitlines() if line.strip()), "")
+    if not first_line:
+        return default
+    cleaned = "".join(ch if ch.isprintable() and ch not in "`*_" else " " for ch in first_line)
+    compact = " ".join(cleaned.split())
+    if not compact:
+        return default
+    if len(compact) <= limit:
+        return compact
+    return compact[:limit].rstrip() + "…"
 
 
 def in_hidden_temp(path: Path, roots: set[Path]) -> bool:

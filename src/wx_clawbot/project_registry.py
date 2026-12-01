@@ -60,6 +60,17 @@ def direct_child(workspace, name):
         raise ProjectError("目录不可访问或链接无效。") from None
 
 
+def missing_directory(path: Path) -> bool:
+    """True only when the registered directory itself no longer exists on disk."""
+    try:
+        path.lstat()
+        return False
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+
+
 def project_rows(config):
     return [{"alias": p.alias, "root": str(p.root), "available": available(p.root)} for p in config.projects]
 
@@ -224,7 +235,56 @@ class ProjectStore:
         return {"status": "preview", "workspace_root": str(path), "confirm": confirm,
                 "added": added, "skipped": skipped, "projects": [{"alias": p.alias, "root": str(p.root)} for p in projects]}
 
-    def plan(self, action, *, name="", alias="", root="", apply=False, confirm="", request=""):
+    def missing_projects(self):
+        """Return registered projects whose directories are gone, only when workspace_root is healthy."""
+        current = self.current()
+        if current.workspace_root is None or not available(current.workspace_root):
+            return []
+        return [p for p in current.projects if missing_directory(p.root)]
+
+    def plan_prune_missing(self, aliases, *, request="", skipped=()):
+        current = self.current()
+        target_set = set(aliases)
+        ordered = [p.alias for p in current.projects if p.alias in target_set]
+        if not ordered:
+            result = {"status": "ok", "action": "list", "revision": current.revision,
+                      "workspace_root": str(current.workspace_root) if current.workspace_root else None,
+                      "projects": project_rows(current), "problems": []}
+            if skipped:
+                result["prune_skipped"] = list(skipped)
+            return result, None
+        request_identity(request)
+        if current.workspace_root is None:
+            raise ProjectError("请先初始化总目录后管理旧注册项。")
+        existing_ids = {op["id"] for op in current.operations}
+        projects = [p for p in current.projects if p.alias not in target_set]
+        revision = current.revision
+        operations = list(current.operations)
+        prefix = request[:112]
+        for index, alias in enumerate(ordered):
+            op_id = prefix if len(ordered) == 1 else f"{prefix}-{index}"
+            if op_id in existing_ids:
+                suffix = hashlib.sha256(f"{op_id}:{revision}:{alias}".encode()).hexdigest()[:8]
+                op_id = f"{prefix[:104]}-{index}-{suffix}"
+            request_identity(op_id)
+            existing_ids.add(op_id)
+            mark = fingerprint({"action": "remove", "name": alias, "alias": "", "root": "", "apply": False, "confirm": ""})
+            revision += 1
+            operations.append({"id": op_id, "fingerprint": mark, "revision": revision, "removed": alias})
+        operations = operations[-128:]
+        payload = {"version": 1, "workspace_root": str(current.workspace_root), "revision": revision,
+                   "projects": [{"alias": p.alias, "root": str(p.root)} for p in projects], "operations": operations}
+        if current.has_default_agent:
+            payload["default_agent"] = current.default_agent
+        result = {"status": "ok", "action": "list", "revision": revision,
+                  "workspace_root": str(current.workspace_root),
+                  "projects": [{"alias": p.alias, "root": str(p.root), "available": available(p.root)} for p in projects],
+                  "problems": [], "pruned": ordered}
+        if skipped:
+            result["prune_skipped"] = list(skipped)
+        return result, payload
+
+    def plan(self, action, *, name="", alias="", root="", apply=False, confirm="", request="", prune=False):
         current = self.current()
         if action in {"list", "check"}:
             rows = project_rows(current)
@@ -353,8 +413,8 @@ def project_list(result):
         sections.append("总目录：" + inline_path(workspace))
     items, size = [], 0
     for row in rows:
-        alias = row["alias"].replace("_", r"\_")
-        lines = [f"**{alias}**" + ("" if row["available"] else " · ⚠️ 目录不可访问")]
+        alias = f"`{row['alias']}`"
+        lines = [alias + ("" if row["available"] else " · ⚠️ 目录不可访问")]
         if not row["available"] or not workspace or Path(row["root"]) != Path(workspace) / row["alias"]:
             lines.append("目录：" + inline_path(row["root"]))
         # WeChat folds hard breaks; separate project rows with real paragraphs.
@@ -368,6 +428,14 @@ def project_list(result):
     sections.append("\n\n".join(items) if rows else "暂无已注册项目。")
     if rows:
         sections.append("使用 `/cd 项目名` 进入会话。")
+    pruned = result.get("pruned") or []
+    skipped = result.get("prune_skipped") or []
+    if pruned:
+        names = "、".join(f"`{a}`" for a in pruned)
+        sections.append(f"已自动撤销 {len(pruned)} 个本机已删除项目：{names}。")
+    if skipped:
+        details = "；".join(f"`{item['alias']}`（{'、'.join(item['reasons'])}）" for item in skipped)
+        sections.append(f"另有 {len(skipped)} 个已删除项目因仍有活动占用暂未撤销：{details}。")
     return "\n\n".join(sections)
 
 
@@ -439,19 +507,41 @@ class ProjectManager:
         return result
 
     async def execute(self, action, **kwargs):
-        if self.failed and action not in {"list", "check"}:
-            raise ProjectError("注册状态尚未收敛，已停止新派发；请核对后重启。")
+        prune = bool(action == "list" and kwargs.get("prune"))
+        if self.failed:
+            if action == "list":
+                prune = False
+            elif action != "check":
+                raise ProjectError("注册状态尚未收敛，已停止新派发；请核对后重启。")
         async with self.gate:
             async with self.runtime.transition:
                 async with self.runtime.controller.changes:
                     with private_lease(self.store.root / "project-edit.lock"):
-                        result, payload = self.store.plan(action, **kwargs)
-                        if payload is None:
-                            return result
-                        if action == "remove":
-                            blockers = await self.blockers(kwargs.get("name", ""))
-                            if blockers:
-                                raise ProjectError("不能取消注册：" + "、".join(sorted(blockers)) + "；请先正常处理。")
+                        if prune:
+                            missing = self.store.missing_projects()
+                            if not missing:
+                                result, payload = self.store.plan("list")
+                                return result
+                            prunable, skipped = [], []
+                            for project in missing:
+                                blockers = await self.blockers(project.alias)
+                                if blockers:
+                                    skipped.append({"alias": project.alias, "reasons": sorted(blockers)})
+                                else:
+                                    prunable.append(project.alias)
+                            req = kwargs.get("request") or ("prj-prune-" + hashlib.sha256(
+                                f"{self.store.config.digest}:{'/'.join(prunable)}".encode()).hexdigest()[:24])
+                            result, payload = self.store.plan_prune_missing(prunable, request=req, skipped=skipped)
+                            if payload is None:
+                                return result
+                        else:
+                            result, payload = self.store.plan(action, **kwargs)
+                            if payload is None:
+                                return result
+                            if action == "remove":
+                                blockers = await self.blockers(kwargs.get("name", ""))
+                                if blockers:
+                                    raise ProjectError("不能取消注册：" + "、".join(sorted(blockers)) + "；请先正常处理。")
                         before = self.store.config.digest
                         try:
                             config = self.store.commit(payload)

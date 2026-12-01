@@ -30,7 +30,7 @@ def bold_literal(value):
     return '**' + markdown_literal(value) + '**'
 
 
-def target_description(target):
+def target_description(target, *, display_id: str | None = None):
     """Compact display only; routing always uses the full frozen identity."""
     parts = [target.project_alias]
     if getattr(target, "agent", "codex") == "antigravity":
@@ -38,7 +38,8 @@ def target_description(target):
     directory = target.cwd.name or str(target.cwd)
     if directory != target.project_alias:
         parts.append(directory)
-    return ' · '.join(inline_literal(v) for v in (*parts, target.session_id[-8:]))
+    short_id = display_id if isinstance(display_id, str) and display_id else target.session_id[-8:]
+    return ' · '.join(inline_literal(v) for v in (*parts, short_id))
 
 
 def task_state(value):

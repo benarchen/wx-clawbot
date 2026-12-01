@@ -22,6 +22,10 @@ REASONS = {
 ROLES = {"target": ("输入目标", "focus"), "observer": ("观察订阅", "attach")}
 
 
+def _is_codex_record(record):
+    return isinstance(record, dict) and record.get("agent", "codex") == "codex"
+
+
 def label(record):
     return inline_literal(str(record.get("project_alias") or "未知项目")[:128]) + " · " + inline_literal(
         str(record.get("session_id") or "未知会话")[:128])
@@ -91,8 +95,8 @@ class SessionNotifications:
             saved, value = await self.load()
             snapshot = saved if snapshot is None else snapshot
             roles = {role: {key: snapshot[role].get(key) for key in ("session_id", "project_alias")}
-                     for role in ROLES if isinstance(snapshot.get(role), dict)}
-            tasks = bool(await self.state.tasks(active_only=True))
+                     for role in ROLES if _is_codex_record(snapshot.get(role))}
+            tasks = any(_is_codex_record(task.get("target")) for task in await self.state.tasks(active_only=True))
             outage = value["outage"]
             previous = copy.deepcopy(outage)
             if outage is None:
@@ -124,9 +128,9 @@ class SessionNotifications:
             if self.clock() - self.timer[1] < self.DELAY or outage["reason"] in outage["sent"]:
                 return
             roles = {role: record for role, record in outage["roles"].items()
-                     if isinstance(snapshot.get(role), dict)
+                     if _is_codex_record(snapshot.get(role))
                      and snapshot[role].get("session_id") == record.get("session_id")}
-            tasks = bool(await self.state.tasks(active_only=True))
+            tasks = any(_is_codex_record(task.get("target")) for task in await self.state.tasks(active_only=True))
             if not roles and not tasks:
                 return
             verification = outage["reason"] == "verification_pending"

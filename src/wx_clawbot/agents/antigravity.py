@@ -12,6 +12,7 @@ from ..config import forbidden
 from ..output import RESULT_LIMIT
 from .acp_rpc import StdioJsonRpc
 from .antigravity_codec import (
+    DEFAULT_AGY_TITLE,
     EFFORT_SUFFIXES,
     build_model_catalog,
     build_thread_dict,
@@ -23,6 +24,7 @@ from .antigravity_codec import (
     in_hidden_temp,
     permission_command_summary,
     resolve_model_request_from_catalog,
+    summarize_title,
 )
 from .base import Capabilities, SubmissionReceipt
 from .rpc import ConnectionLost, OutcomeUnknown, RpcError
@@ -361,6 +363,8 @@ class AntigravityConnection:
             if session.active_turn_id is not None:
                 raise ValueError("Antigravity session is busy; bridge FIFO queue required")
             self._touch(session)
+            if session.title == DEFAULT_AGY_TITLE:
+                session.title = summarize_title(text)
             prompt_blocks = await self._build_prompt_blocks(text, input_items)
             turn_id = "agy-turn-" + uuid.uuid4().hex[:24]
             session.active_turn_id = turn_id

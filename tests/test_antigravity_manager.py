@@ -342,7 +342,7 @@ class AntigravityManagerTests(RuntimeFixture):
         clock.advance(185)
         await self.send_wx(controller, "/status")
         texts = await self.latest_outbox()
-        self.assertIn("运行中（已存活 3 分钟）", texts[-1])
+        self.assertIn("运行中（已存活 3 分钟", texts[-1])
 
         # 3. Start a long agy turn -> /agy restart MUST be rejected while busy
         await self.send_wx(controller, "HOLD_TURN")

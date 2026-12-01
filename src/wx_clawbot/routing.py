@@ -72,14 +72,19 @@ class Routes:
                 return project, resolve_directory(project, str(project.root))
             except ConfigError as exc:
                 raise RouteError("项目根目录不可访问。") from exc
+        looks_like_alias = "/" not in value and not value.startswith((".", "~"))
         path = Path(value).expanduser()
         if not path.is_absolute():
             if self.cwd is None:
+                if looks_like_alias:
+                    raise RouteError(f"未找到已注册项目「{value[:64]}」，请用 /project 查看准确项目名（不要带 Markdown 符号）。")
                 raise RouteError("尚未选择目录，请先使用项目别名或绝对路径。")
             path = self.cwd / path
         try:
             real = path.resolve(strict=True)
         except (OSError, ValueError) as exc:
+            if looks_like_alias:
+                raise RouteError(f"未找到已注册项目「{value[:64]}」，请用 /project 查看准确项目名（不要带 Markdown 符号）。") from exc
             raise RouteError("目录不可访问。") from exc
         candidates = [p for p in self.projects.values() if real.is_relative_to(p.root)]
         if not candidates:
@@ -102,7 +107,9 @@ class Routes:
 
     def select(self, index: int, *, snapshot: SessionList | None = None) -> Target:
         snapshot = self.list if snapshot is None else snapshot
-        if snapshot is None or self.clock() >= snapshot.expires_at:
+        if snapshot is None:
+            raise RouteError("当前没有可用的会话列表，请先执行 /sessions。")
+        if self.clock() >= snapshot.expires_at:
             raise RouteError("会话列表已过期，请重新执行 /sessions。")
         if type(index) is not int or not 1 <= index <= len(snapshot.targets):
             raise RouteError("会话序号不在该列表中。")

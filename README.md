@@ -2,7 +2,7 @@
 
 通过本人微信选择本机多个注册项目中的准确 Codex 或 Antigravity（`agy`）对话，提交任务、接收结果并处理交互。iTerm2 用于 Codex 的可见创建和桌面操作；Antigravity 由官方 `agy acp --stdio` 协议在后台托管，桌面可通过提示中的 `agy --conversation <uuid>` 一键续接。微信选择独立于电脑当前画面，首次接入无需状态栏或终端标题显示 Session ID。
 
-当前源码版本 `0.2.2`，运行账本 schema 6，路由快照 version 2。0.2.0 建立多 Agent 架构与对称治理（Codex 与 Antigravity 并行独立运行、各自升降级，支持纯 `agy` 无 Codex 独立启动、统一 `ControlJournal` 设置审计与 `admission-release` 占用处置）；0.2.1 为 `agy acp --stdio` 引入零常驻待机（`standby`）、按需单飞拉起、5 分钟空闲自动回收、40 分钟安全间隙轮换与 `/agy restart`，杜绝后台旧进程覆写系统 Keychain 账号；0.2.2 进一步加固跨回收／崩溃审批代次隔离、生命周期并发租约、超长输出截断与全量文档真源对齐；能力与边界见[开发契约](docs/development-contracts.md)，验收及发布运行结果见 [ROADMAP](ROADMAP.md)。
+当前源码版本 `0.2.3`，运行账本 schema 6，路由快照 version 2。0.2.0 建立多 Agent 架构与对称治理（Codex 与 Antigravity 并行独立运行、各自升降级，支持纯 `agy` 无 Codex 独立启动、统一 `ControlJournal` 设置审计与 `admission-release` 占用处置）；0.2.1 为 `agy acp --stdio` 引入零常驻待机（`standby`）、按需单飞拉起、5 分钟空闲自动回收、40 分钟安全间隙轮换与 `/agy restart`，杜绝后台旧进程覆写系统 Keychain 账号；0.2.2 进一步加固跨回收／崩溃审批代次隔离、生命周期并发租约、超长输出截断与全量文档真源对齐；0.2.3 根治 Codex 离线反复重建控制器引发的协程泄漏与 Antigravity 路由／列表丢失、Codex 断连误报、历史失效启动记录阻塞恢复，实现 `/project` 刷新受保护自动撤销已删除目录、`/cd` 未就绪前置拦截与别名错误区分、重构 `/status` 诊断卡片及 `agy` 卡片 ID 对齐与首条任务自动标题；能力与边界见[开发契约](docs/development-contracts.md)，验收及发布运行结果见 [ROADMAP](ROADMAP.md)。
 
 ## 能力与前提
 

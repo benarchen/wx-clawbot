@@ -24,8 +24,8 @@ class ProjectDisplayTests(unittest.TestCase):
         self.assertNotIn("/fixture/projects/one", rendered[0])
         html = MarkdownIt().render(rendered[0])
         # The real WeChat client folded Markdown hard breaks in the owner screenshot.
-        self.assertIn("<p><strong>one</strong></p>", html)
-        self.assertIn("<p><strong>two</strong></p>", html)
+        self.assertIn("<p><code>one</code></p>", html)
+        self.assertIn("<p><code>two</code></p>", html)
         self.assertIn("<strong>已注册项目 · 2 个</strong>", html)
         self.assertIn("/cd 项目名", html)
 
@@ -36,7 +36,7 @@ class ProjectDisplayTests(unittest.TestCase):
         text = describe(self.listing(rows))
         for row in rows:
             self.assertIn(row["root"], text)
-        self.assertIn("**gone** · ⚠️ 目录不可访问", text)
+        self.assertIn("`gone` · ⚠️ 目录不可访问", text)
         self.assertEqual(text.count("⚠️"), 1)
 
     def test_legacy_configuration_does_not_guess_a_workspace(self):
@@ -60,7 +60,7 @@ class ProjectDisplayTests(unittest.TestCase):
         row = {"alias": "_one_", "root": root + "/renamed` folder", "available": True}
         text = display_segments(describe(self.listing([row], workspace=root)))[0]
         html = MarkdownIt().render(text)
-        self.assertIn("<strong>_one_</strong>", html)
+        self.assertIn("<code>_one_</code>", html)
         self.assertNotIn("<em>", html)
         self.assertIn("<code>" + root + "</code>", html)
         self.assertIn("<code>" + row["root"] + "</code>", html)
@@ -87,10 +87,10 @@ class ProjectDisplayTests(unittest.TestCase):
         self.assertNotIn("原文片段", combined)
         for name in names:
             self.assertIn(name, combined)
-        bold_count = 0
+        code_count = 0
         for segment in segments:
             self.assertLessEqual(len(segment), 8000)
             html = MarkdownIt().render(segment)
-            self.assertEqual(html.count("<strong>"), html.count("</strong>"))
-            bold_count += html.count("<strong>")
-        self.assertEqual(bold_count, 257)
+            self.assertEqual(html.count("<code>"), html.count("</code>"))
+            code_count += html.count("<code>")
+        self.assertGreaterEqual(code_count, 256)

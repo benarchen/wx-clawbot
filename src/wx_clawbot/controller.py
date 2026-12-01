@@ -7,7 +7,9 @@ import os
 from dataclasses import asdict
 from pathlib import Path
 
+from . import __version__
 from .commands import Command, CommandError, NATIVE_CONTROLS, parse_command
+from .config import available as directory_available
 from .agents.registry import handoff_block, managed_key, resolve_control_agent, runtime_label, session_tag
 from .agents.rpc import ConnectionLost, RpcError
 from .catalog import DiscoveryUnavailable
@@ -19,6 +21,7 @@ from .subscriptions import Subscriptions, SubscriptionUnavailable
 from .session_notifications import selection_text
 from .output import render_segments, render_in_worker, inline_literal, bold_literal, target_description
 from .project_registry import describe
+from .runtime_discovery import describe_native_error
 
 
 HELP = ("**项目与会话**\n\n"
@@ -63,6 +66,26 @@ class RouteCommitFailed(RuntimeError):
     """Stop foreground processing when a durable route cannot be committed."""
 
 
+def host_status_label(state: str, phase: str) -> str:
+    if state == "ready":
+        return "已连接"
+    if state == "not_running":
+        return "未运行（/cd 或 /new 时按需启动）"
+    if state == "connecting":
+        if phase == "launch":
+            return "正在启动"
+        if phase == "authentication":
+            return "等待连接／授权确认"
+        return "连接中"
+    if state == "verifying":
+        return "正在核验连接"
+    if state == "unavailable":
+        if phase == "authentication":
+            return "授权未确认，请在电脑端核对 iTerm2"
+        return "暂不可用"
+    return f"{state}（{phase}）" if phase and phase != state else state
+
+
 def target_record(session):
     value = asdict(session.target)
     if value.get("agent") == "codex":
@@ -93,6 +116,7 @@ class Controller:
         self.recovering = False
         self.native_ready = True
         self.native_generation = 0
+        self.native_error_code = None
         self.agy_enabled = False
         self.agy_state = "unavailable"
         self.agy_ready = False
@@ -249,30 +273,44 @@ class Controller:
                 return
             if name in {"status", "stop", "approve", "deny", "answer"}:
                 text = await self.engine.control(command)
-                if name == "status" and self.host is not None:
+                if name == "status" and not command.argument and self.host is not None:
+                    lines = ["**运行状态**", f"版本：{__version__} · 默认 Agent：{self.default_agent}"]
+                    if self.native_ready:
+                        codex_ver = getattr(getattr(self.catalog, "agent", None), "server_version", "") or ""
+                        codex_desc = f"可用（{codex_ver}）" if codex_ver else "可用"
+                    else:
+                        hint = describe_native_error(self.native_error_code)
+                        codex_desc = f"未就绪（{hint}）" if hint else "未就绪"
+                    lines.append(f"Codex 运行时：{codex_desc}")
                     agy_backend = self.catalog.backend_for("antigravity") if hasattr(self.catalog, "backend_for") else None
                     agy_present = (self.agy_enabled or self.agy_ready
                                    or (hasattr(self.catalog, "extra_agents") and "antigravity" in self.catalog.extra_agents))
                     if agy_present:
                         state = (agy_backend.process_state if agy_backend is not None and hasattr(agy_backend, "process_state")
                                  else self.agy_state)
+                        logical_count = len(getattr(agy_backend, "_sessions", {})) if agy_backend is not None else 0
+                        sess_note = f"；逻辑会话 {logical_count} 个" if logical_count else ""
                         if not self.agy_ready:
                             agy_desc = "未就绪"
                         elif state == "standby":
-                            agy_desc = "待机（按需启动，0 进程）"
+                            agy_desc = f"待机（按需启动，0 进程{sess_note}）"
                         elif state == "connecting":
-                            agy_desc = "正在按需启动"
+                            agy_desc = f"正在按需启动{sess_note}"
                         elif state == "ready" and agy_backend is not None and hasattr(agy_backend, "process_uptime_seconds"):
                             uptime = agy_backend.process_uptime_seconds
                             mins = int(uptime // 60) if uptime is not None else 0
-                            agy_desc = f"运行中（已存活 {mins} 分钟）"
+                            agy_desc = f"运行中（已存活 {mins} 分钟{sess_note}）"
                         else:
-                            agy_desc = "可用"
-                        agy_line = f"Antigravity 运行时：{agy_desc}\n"
-                    else:
-                        agy_line = ""
-                    text = (f"宿主：{self.host.state}（{self.host.phase}）\n"
-                            f"原生运行时：{'可用' if self.native_ready else '未就绪'}\n" + agy_line + text)
+                            agy_desc = f"可用{sess_note}"
+                        lines.append(f"Antigravity 运行时：{agy_desc}")
+                    lines.append(f"iTerm2 宿主：{host_status_label(self.host.state, self.host.phase)}")
+                    projects = tuple(self.routes.projects.values())
+                    unavailable = sum(1 for project in projects if not directory_available(project.root))
+                    proj_line = f"已注册项目：{len(projects)} 个"
+                    if unavailable:
+                        proj_line += f"（其中 {unavailable} 个不可访问，可用 `/project` 刷新清理）"
+                    lines.append(proj_line)
+                    text = "\n\n".join(lines) + "\n\n" + text
             elif name == "projects":
                 rows = []
                 for project in self.routes.projects.values():
@@ -300,6 +338,10 @@ class Controller:
                     if not ready:
                         raise RouteError("原生运行时未就绪，选择／观察操作未改变，请查询 /status。")
                 need_codex_host = name in {"cd", "new"} and requested_agent == "codex"
+                if need_codex_host and not self.native_ready:
+                    hint = describe_native_error(self.native_error_code)
+                    detail = f"（{hint}）" if hint else ""
+                    raise RouteError(f"Codex 运行时尚未就绪{detail}；没有创建 Codex 会话，也未启动 iTerm2，请查询 /status。")
                 budget = self.selection_timeout + (self.launch_timeout + 15 if need_codex_host else 0)
                 host_deadline = asyncio.get_running_loop().time() + self.selection_timeout
                 async with asyncio.timeout(budget):
@@ -487,7 +529,10 @@ class Controller:
             raise RouteError("原生运行时未就绪，本次未刷新会话列表；输入目标和观察订阅未改变。请查询 /status。")
         async with asyncio.timeout(self.selection_timeout), self.changes:
             if self.routes.cwd is not None:
-                self.catalog.include_directory(self.routes.cwd)
+                try:
+                    self.catalog.include_directory(self.routes.cwd)
+                except (ValueError, OSError):
+                    pass
             # Discovery reads loaded native identities. Unlike selection refresh,
             # it must not reconcile launches, tasks, subscriptions or host recovery.
             sessions = await self.catalog.discover(keyword)
@@ -507,7 +552,10 @@ class Controller:
 
     async def _refresh_contents(self, keyword=""):
         if self.routes.cwd is not None:
-            self.catalog.include_directory(self.routes.cwd)
+            try:
+                self.catalog.include_directory(self.routes.cwd)
+            except (ValueError, OSError):
+                pass
         if self.native_ready and self.starter is not None:
             registry = self.starter.registry
             for filename in registry.root.glob("*.json"):
@@ -517,7 +565,10 @@ class Controller:
                 project = self.routes.projects.get(record.get("project_alias"))
                 if project is None or record.get("project_root") != str(project.root):
                     continue
-                self.routes.validate_target(Target("launch-" + filename.stem, project.alias, Path(record["cwd"]), "managed"))
+                try:
+                    self.routes.validate_target(Target("launch-" + filename.stem, project.alias, Path(record["cwd"]), "managed"))
+                except RouteError:
+                    continue
                 if record["phase"] in {"starting", "handshaking", "unknown", "ready"}:
                     try:
                         binding = await reconcile_launch(registry, filename.stem, self.catalog.directory, self.catalog.agent)
@@ -840,6 +891,14 @@ class Controller:
                 await self.subscriptions.release(target, "route")
             raise
 
+    def _display_target(self, target: Target) -> str:
+        display_id = None
+        if getattr(target, "agent", "codex") == "antigravity":
+            session = self.catalog.sessions.get(target.session_id) or self.subscriptions.bound.get(target.session_id)
+            if session is not None and session.binding.thread_id:
+                display_id = session.binding.thread_id[:8]
+        return target_description(target, display_id=display_id)
+
     def _agy_handoff_hint(self, target: Target) -> str:
         session = self.catalog.sessions.get(target.session_id) or self.subscriptions.bound.get(target.session_id)
         if session is None:
@@ -852,7 +911,7 @@ class Controller:
         routes._check_revision(revision)
         if name == "focus":
             await self._set_focus(target, revision, routes)
-            return ('**已选择会话**\n\n' + target_description(target)
+            return ('**已选择会话**\n\n' + self._display_target(target)
                     + self._agy_handoff_hint(target) + '\n\n后续普通消息将发送到此会话。')
         if name == "unfocus":
             previous = routes.target
@@ -872,8 +931,8 @@ class Controller:
                     await self.subscriptions.release(target, "observer")
                 raise
             if previous and previous != target:
-                return '**已更换观察会话**\n\n'+target_description(target)+'\n\n输入目标未改变。'
-            return '**已观察会话**\n\n'+target_description(target)+'\n\n输入目标未改变。'
+                return '**已更换观察会话**\n\n'+self._display_target(target)+'\n\n输入目标未改变。'
+            return '**已观察会话**\n\n'+self._display_target(target)+'\n\n输入目标未改变。'
         if name == "detach":
             previous = routes.observer
             if previous:
@@ -901,7 +960,7 @@ class Controller:
                         chosen = matches[0].target
                         async with asyncio.timeout_at(host_deadline):
                             await self._set_focus(chosen, revision, routes, managed=True)
-                        return ('**已复用会话**\n\n' + target_description(chosen)
+                        return ('**已复用会话**\n\n' + self._display_target(chosen)
                                 + '\n\n目录：' + inline_literal(cwd) + self._agy_handoff_hint(chosen))
                     if matches:
                         raise RouteError("该目录有多个受管 Antigravity 会话，请用 /sessions 和 /focus 明确选择。")
@@ -913,7 +972,7 @@ class Controller:
                 chosen = session.target
                 await self._set_focus(chosen, revision, routes, managed=True)
                 self.last_managed[(project.alias, cwd, "antigravity")] = chosen
-                return ('**会话已就绪并选中**\n\n' + target_description(chosen)
+                return ('**会话已就绪并选中**\n\n' + self._display_target(chosen)
                         + '\n\n目录：' + inline_literal(cwd) + self._agy_handoff_hint(chosen))
             if not self.native_ready:
                 raise RouteError("iTerm2 已连接，但原生运行时尚未就绪；没有创建 Codex 会话，请查询 /status。")
