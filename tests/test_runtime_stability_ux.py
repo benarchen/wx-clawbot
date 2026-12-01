@@ -645,6 +645,64 @@ class RuntimeStabilityAndUxTests(RuntimeFixture):
         reply = (await self.outbox_texts())[-1]
         self.assertIn("已注册项目：2 个（其中 1 个不可访问", reply)
 
+    async def test_t12_stale_launch_records_do_not_permanently_block_project_prune_or_remove(self):
+        """T-12: Deleted-dir or expired dead launch records stop blocking; fresh or live-process launches still block."""
+        import os
+        import time
+        from wx_clawbot.hosts.process import read_process
+        from wx_clawbot.project_registry import launch_blockers
+
+        launches = self.root / "launches"
+        launches.mkdir(exist_ok=True)
+        now = time.time()
+
+        # 1. Deleted directory + old handshaking with no boot.json -> stale, does NOT block
+        deleted_dir = self.workspace / "deleted-launch-proj"
+        deleted_dir.mkdir()
+        write_json(launches / ("1" * 32 + ".json"), {
+            "version": 1, "launch_id": "1" * 32, "phase": "handshaking",
+            "project_alias": "gone-proj", "project_root": str(deleted_dir),
+            "cwd": str(deleted_dir), "created_at": now - 3600,
+        })
+        shutil.rmtree(deleted_dir)
+        self.assertEqual(launch_blockers(self.root, "gone-proj", now=now), set())
+
+        # 2. Existing directory + fresh handshaking (< 10 min) -> STILL blocks!
+        write_json(launches / ("2" * 32 + ".json"), {
+            "version": 1, "launch_id": "2" * 32, "phase": "handshaking",
+            "project_alias": "fresh-proj", "project_root": str(self.demo),
+            "cwd": str(self.demo), "created_at": now - 60,
+        })
+        self.assertEqual(launch_blockers(self.root, "fresh-proj", now=now), {"尚未结束的可见创建"})
+
+        # 3. Existing directory + expired (> 10 min) with dead PID in boot.json -> stale, does NOT block
+        write_json(launches / ("3" * 32 + ".json"), {
+            "version": 1, "launch_id": "3" * 32, "phase": "handshaking",
+            "project_alias": "expired-dead", "project_root": str(self.demo),
+            "cwd": str(self.demo), "created_at": now - 900,
+        })
+        write_json(launches / ("3" * 32 + ".boot.json"), {
+            "launch_id": "3" * 32, "pid": 999999, "started": [1, 1], "tty_device": 0,
+        })
+        self.assertEqual(launch_blockers(self.root, "expired-dead", now=now), set())
+
+        # 4. Expired (> 10 min) BUT matching live process (current test process) -> STILL blocks!
+        me = read_process(os.getpid())
+        self.assertIsNotNone(me)
+        write_json(launches / ("4" * 32 + ".json"), {
+            "version": 1, "launch_id": "4" * 32, "phase": "handshaking",
+            "project_alias": "expired-alive", "project_root": str(self.demo),
+            "cwd": str(self.demo), "created_at": now - 900,
+        })
+        write_json(launches / ("4" * 32 + ".boot.json"), {
+            "launch_id": "4" * 32, "pid": me.pid, "started": list(me.started), "tty_device": me.tty_device,
+        })
+        self.assertEqual(launch_blockers(self.root, "expired-alive", now=now), {"尚未结束的可见创建"})
+
+        # 5. Conservative fallback: minimal record without cwd/created_at -> STILL blocks!
+        write_json(launches / ("5" * 32 + ".json"), {"project_alias": "minimal-proj", "phase": "unknown"})
+        self.assertEqual(launch_blockers(self.root, "minimal-proj", now=now), {"尚未结束的可见创建"})
+
 
 if __name__ == "__main__":
     unittest.main()

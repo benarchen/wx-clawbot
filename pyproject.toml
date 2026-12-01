@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wx-clawbot"
-version = "0.2.3"
+version = "0.2.4"
 description = "WeChat bridge for Codex and Antigravity (agy) local coding sessions"
 license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]

@@ -100,17 +100,58 @@ def ledger_blockers(db, alias):
     return result
 
 
-def launch_blockers(root, alias):
+STALE_LAUNCH_TTL_SECONDS = 600.0
+
+
+def _launch_process_alive(launches: Path, launch_id: str) -> bool | None:
+    """Return True if a matching launcher child process is alive, False if proven absent/dead, None if uncertain."""
+    boot_file = launches / (launch_id + ".boot.json")
+    if not boot_file.exists() and not boot_file.is_symlink():
+        return False
+    try:
+        from .channels.private import read_json
+        from .hosts.process import read_process
+
+        boot = read_json(boot_file)
+        pid = boot.get("pid")
+        started = boot.get("started")
+        if type(pid) is not int or not isinstance(started, list) or len(started) != 2:
+            return None
+        proc = read_process(pid)
+        if proc is None:
+            return False
+        return list(proc.started) == started
+    except Exception:
+        return None
+
+
+def _launch_record_stale(launches: Path, path: Path, value: dict, *, now: float | None = None,
+                         ttl: float = STALE_LAUNCH_TTL_SECONDS) -> bool:
+    """True only when an unfinished launch record is provably dead and cannot become ready."""
+    cwd = value.get("cwd")
+    dir_gone = isinstance(cwd, str) and bool(cwd) and Path(cwd).is_absolute() and missing_directory(Path(cwd))
+    created = value.get("created_at")
+    current_time = time.time() if now is None else now
+    expired = isinstance(created, (int, float)) and not isinstance(created, bool) and (current_time - created) > ttl
+    if not dir_gone and not expired:
+        return False
+    launch_id = value.get("launch_id") if isinstance(value.get("launch_id"), str) and value.get("launch_id") else path.stem
+    return _launch_process_alive(launches, launch_id) is False
+
+
+def launch_blockers(root, alias, *, now=None):
     result = set()
     launches = root / "launches"
     if launches.exists():
         from .channels.private import read_json
-        names = list(launches.glob("*.json"))
+        names = [p for p in launches.glob("*.json") if not p.name.endswith(".boot.json")]
         if len(names) > 4096:
             raise ProjectError("启动记录超过核验上限，未取消注册。")
         for path in names:
             value = read_json(path)
             if value.get("project_alias") == alias and value.get("phase") in {"prepared", "starting", "handshaking", "unknown"}:
+                if _launch_record_stale(launches, path, value, now=now):
+                    continue
                 result.add("尚未结束的可见创建")
     return result
 
