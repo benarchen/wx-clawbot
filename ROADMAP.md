@@ -4,9 +4,10 @@
 
 ## 当前阶段
 
-MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正式发布与本机日常运行均为独立非 editable **`0.2.3`**（SQLite `schema 6`、路由快照 `version 2`，`dev`／`main` 及 annotated `v0.2.3` 已同步，PID `20096`、`host: ready`、`native: ready`、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程）。这是一份进度快照，不代表每次读文档均实时探测服务。[0.2.3 验证与发布归档](docs/validation/v023-runtime-stability-and-ux-release.md)。
+MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正式发布与本机日常运行均为独立非 editable **`0.2.4`**（SQLite `schema 6`、路由快照 `version 2`，`dev`／`main` 及 annotated `v0.2.4` 已同步，PID `85242`、`host: ready`、`native: ready`、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程）。这是一份进度快照，不代表每次读文档均实时探测服务。[0.2.4 验证与发布归档](docs/validation/v024-stale-launch-blocker-release.md)。
 
-- **`0.2.3`（当前正式运行）**：根治 Codex 离线反复重建控制器引发的协程泄漏与 Antigravity 目标／`/sessions` 丢失、历史失效 `launches/*.json` 阻塞 Codex 恢复及 Codex 断连误报 `agy` 会话（3 项 P0）；新增 `runtime_discovery` 脱敏诊断分类、`/cd` 未就绪前置拦截与别名错误区分、微信 `/project` 刷新受占用保护自动撤销已删除目录与行内代码展示（CLI 默认只读并新增 `--prune`）、重构 `/status` 分层卡片并对齐 `agy` 短 ID 与首条任务自动标题；1092 项离线门禁与冻结包 `0.2.3-f49a957dfcf3` 49 项隔离复测全部通过。
+- **`0.2.4`（当前正式运行）**：为 `launch_blockers()` 增补失效目录／超时无活进程启动记录精准识别（`STALE_LAUNCH_TTL_SECONDS = 600` + `read_process()` 精确进程核验），解除陈年僵尸可见创建记录对项目撤销与 `/project` 自动清理的永久阻塞，同时严格保留活跃启动与活进程保护；1093 项离线门禁与冻结包 `0.2.4-21434118c7e4` 84 项隔离复测全部通过。
+- **`0.2.3`（稳定性与交互修复）**：根治 Codex 离线反复重建控制器引发的协程泄漏与 Antigravity 目标／`/sessions` 丢失、历史失效 `launches/*.json` 阻塞 Codex 恢复及 Codex 断连误报 `agy` 会话（3 项 P0）；新增 `runtime_discovery` 脱敏诊断分类、`/cd` 未就绪前置拦截与别名错误区分、微信 `/project` 刷新受占用保护自动撤销已删除目录与行内代码展示（CLI 默认只读并新增 `--prune`）、重构 `/status` 分层卡片并对齐 `agy` 短 ID 与首条任务自动标题。[0.2.3 归档](docs/validation/v023-runtime-stability-and-ux-release.md)。
 - **`0.2.2`（迭代前全面体检整改）**：根治 Antigravity 跨空闲回收／重启／崩溃复用失效 `InteractionBroker` 与 SQLite 唯一代次冲突（P0），修复 7 项生命周期／异常处理 P1 与 5 项 P2／精简项，重构 `AGENTS.md` 并对齐全部 23 份现行文档与 F02／F03 派生图。[0.2.2 归档](docs/validation/v022-pre-iteration-remediation-release.md)。
 - **`0.2.1`（零常驻待机里程碑）**：新增 `agents/antigravity_manager.py`，实现启动零进程 `standby`、并发单飞按需拉起、5 分钟空闲回收（`WX_CLAWBOT_AGY_IDLE_TTL`）、40 分钟安全间隙轮换（`WX_CLAWBOT_AGY_MAX_LIFETIME`）与 `/agy restart`，根治后台旧 `agy` 子进程 55 分钟 OAuth 续期覆写 macOS Keychain 账号问题。[0.2.1 归档](docs/validation/v021-agy-lifecycle-release.md)。
 - **`0.2.0`（多 Agent 里程碑）**：建立 Codex 与 Antigravity 并行独立运行与对称治理（纯 `agy` 无 Codex 独立启动、统一 `ControlJournal`、`admission-release` 支持 Antigravity `unknown` 审计解锁、单图入站与 `agy --conversation <uuid>` 续接）。[施工清单](goals/20261123-2225-v020-multi-agent-hardening-and-release.md)、[发布归档](docs/validation/v020-multi-agent-release.md)。
@@ -39,7 +40,7 @@ MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正
 | AUD01 | 已验收交付（0.1.4）：[清单](goals/20261104-2338-native-diagnostics-rules.md)、[交付记录](docs/validation/native-diagnostics-rules.md) |
 | TGT02 / DOC01 / PRJ01 / NCM01 | 已验收交付（0.1.8--0.1.12）：无页脚身份、文档整理、双端项目管理、原生控制命令；见[本机交付索引](docs/validation/local-release.md) |
 | 0.1.13--0.1.17 | 已验收交付：可见启动 manifest、会话通知、异步追问修复、AUD02 审计治理、Codex SemVer 向前自适应；见[本机交付索引](docs/validation/local-release.md) |
-| AGY01 / V020 / 0.2.1--0.2.3 | 已验收交付（0.2.0--0.2.3）：多 Agent 架构、Antigravity 零常驻待机／空闲回收、迭代前体检整改与 Codex 离线稳定性／项目管理／诊断优化；[V020 清单](goals/20261123-2225-v020-multi-agent-hardening-and-release.md)、[0.2.0 发布](docs/validation/v020-multi-agent-release.md)、[0.2.1 发布](docs/validation/v021-agy-lifecycle-release.md)、[0.2.2 发布](docs/validation/v022-pre-iteration-remediation-release.md)、[0.2.3 发布](docs/validation/v023-runtime-stability-and-ux-release.md) |
+| AGY01 / V020 / 0.2.1--0.2.4 | 已验收交付（0.2.0--0.2.4）：多 Agent 架构、Antigravity 零常驻待机／空闲回收、迭代前体检整改、Codex 离线稳定性／项目管理／诊断优化与失效启动阻塞解除；[V020 清单](goals/20261123-2225-v020-multi-agent-hardening-and-release.md)、[0.2.0 发布](docs/validation/v020-multi-agent-release.md)、[0.2.1 发布](docs/validation/v021-agy-lifecycle-release.md)、[0.2.2 发布](docs/validation/v022-pre-iteration-remediation-release.md)、[0.2.3 发布](docs/validation/v023-runtime-stability-and-ux-release.md)、[0.2.4 发布](docs/validation/v024-stale-launch-blocker-release.md) |
 
 
 ## 待办事项
@@ -57,6 +58,8 @@ MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正
 - IMG01 后续：同消息图文。本人于 2026-10-29 明确后置，不阻塞本次单图交付；当前客户端把一起发送的图片和文字拆为两条，只有解析覆盖，尚无单条图文真机证据。后续先确认可实际发送的客户端／协议形态，再验证一条原始消息对应一次带图文提交；不得用合成 inbox 或跨消息自动拼接冒充通过。[原 A03 要求](goals/20261028-1135-image-input.md)。
 
 ## 最近完成
+
+- 2026-12-01 23:58 `0.2.4` 标准收尾完成：失效可见创建记录阻塞解除提交 `6316bfa` 已在 `dev` 提交、`main` 快进合并并固定 annotated tag `v0.2.4`（`a42e85ad`），双分支与标签原子推送至 `origin` 并独立核验一致（既有 `v0.2.3` 等 tag 未动）；本机托管 `local.wx-clawbot` 正常停服并完成 13 表一致性备份后，切换至同一冻结制品 `0.2.4-21434118c7e4`（`source df1582e21af1` / `wheel 21434118c7e4`），1.250 秒启动恢复并稳定运行（PID `85242`、`host: ready`、`native: ready`、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程），10 注册项、11 份控制意图记录、161 条任务（2 条历史 `unknown`）及 953 条 Outbox 保持完整。[发布与运行](docs/validation/v024-stale-launch-blocker-release.md)。
 
 - 2026-12-01 23:00 `0.2.3` 标准收尾完成：功能与文档提交 `89a7cd6` 已在 `dev` 提交、`main` 快进合并并固定 annotated tag `v0.2.3`（`970bb57a`），双分支与标签原子推送至 `origin` 并独立核验一致（既有 `v0.2.2` 等 tag 未动）；本机托管 `local.wx-clawbot` 正常停服并完成 13 表一致性备份后，切换至同一冻结制品 `0.2.3-f49a957dfcf3`（`source 44a328a2ce5c` / `wheel f49a957dfcf3`），1.280 秒恢复运行并连通本机 Codex `0.172.0` daemon（PID `20096`、`host: ready`、`native: ready`、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程），12 注册项、11 份控制意图记录、161 条任务（2 条历史 `unknown`）及 949 条 Outbox 保持完整。[发布与运行](docs/validation/v023-runtime-stability-and-ux-release.md)。
 
@@ -96,9 +99,9 @@ MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正
 
 - 2026-11-14 15:51 0.1.12 正式本机加载：本人后续授权后等待准确请求轮次终态及空闲，正常备份切换同一冻结 wheel；16.641 秒 ready，实际来源、唯一消费者、旧数据／控制记录／配置／12 注册项与原选择通过。未新增任务、测试消息、迁移、Git 提交或推送。[部署记录](docs/validation/native-controls-release.md)。
 
-- 2026-11-14 14:24 0.1.12 Git 交付：原生命令、0.169.0 兼容及微信输出精简／分组／去重已提交，main 快进合并，固定 annotated v0.1.12 与双分支原子推送并独立核验。932 项／47.572 秒、必需检查、跨文档与公开内容审计通过；本机原临时兼容候选保持，未部署新版。[发布记录](docs/validation/native-controls-release.md)。
-
 ## 最近验证
+
+- 2026-12-01 23:58 `0.2.4` 正式发布与本机部署复核：离线 `scripts/check.py`（1093 项单测 / 55.16 秒、0 失败／0 跳过）及冻结包 `0.2.4-21434118c7e4` 隔离校验与 84 项核心复测全部通过；独立核对 `origin/dev`、`origin/main` 与 `origin/refs/tags/v0.2.4^{}` 均为 `6316bfa`，既有 tag 未动；停服后 13 表一致性备份（`integrity_check=ok`、外键 0 异常）通过；切换 `0.2.4-21434118c7e4` 后 1.250 秒启动恢复并稳定运行（PID `85242`、`cli --version == 0.2.4`、`managed.json` 源码摘要 `df1582e21af1` 精确一致、`host: ready`、`native: ready`、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程），10 注册项、11 份控制记录、161 条任务及 953 条 Outbox 完整保持。[发布与运行](docs/validation/v024-stale-launch-blocker-release.md)。
 
 - 2026-12-01 23:00 `0.2.3` 正式发布与本机部署复核：离线 `scripts/check.py`（1092 项单测 / 54.82 秒、0 失败／0 跳过）及冻结包 `0.2.3-f49a957dfcf3` 隔离校验与 49 项核心复测全部通过；独立核对 `origin/dev`、`origin/main` 与 `origin/refs/tags/v0.2.3^{}` 均为 `89a7cd6`，既有 tag 未动；停服后 13 表一致性备份（`integrity_check=ok`、外键 0 异常）通过；切换 `0.2.3-f49a957dfcf3` 后 1.280 秒恢复并连通本机 Codex `0.172.0`（PID `20096`、`cli --version == 0.2.3`、`managed.json` 源码摘要 `44a328a2ce5c` 精确一致、`host: ready`、`native: ready`、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程、CPU `0.5%`），12 注册项、11 份控制记录、161 条任务及 949 条 Outbox 完整保持。[发布与运行](docs/validation/v023-runtime-stability-and-ux-release.md)。
 
@@ -137,5 +140,3 @@ MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正
 - 2026-11-15 06:51 会话通知开发树：原版逻辑两项失败复现，候选 977 项／50.220 秒及编译／依赖／文档／diff 通过；新增 41 项含 39 项通知专项，实际 BridgeRuntime／SQLite／渲染器加合成原生端覆盖断连、重连与换代，不冒充真实原生或手机。无真实消息、原生输入、生产写入或部署。[记录](docs/validation/session-notifications.md)。
 
 - 2026-11-15 06:04 0.1.13 发布部署核验：工作树与同包各 936 项、编译／依赖／文档／diff 通过；远端引用与本地一致。正常停服 exit 0、13 表一致性备份与完整性／外键通过；实际 argv／cwd／manifest、父子来源、单消费者、host／native ready、9 张旧业务表精确、旧回执／unknown／控制记录／注册及原选择保护通过，无迁移／恢复覆盖或测试消息。[记录](docs/validation/visible-launch-manifest.md)。
-
-- 2026-11-15 05:39 可见启动修复验证：最终 936 项／47.415 秒及编译／依赖／文档／diff 通过；iTerm2 保留旧 manifest 时，独立 source a53f4a68／wheel 0eea8337 在 12.070 秒完成 boot、准确进程／TTY／thread 及唯一 completed 握手，仅新增一个自有测试窗口并在空闲后关闭，零微信／生产写入。F05 实际渲染及视觉检查通过。[记录](docs/validation/visible-launch-manifest.md)。
