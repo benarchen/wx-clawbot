@@ -2,7 +2,7 @@
 
 - **记录时间**：2026-11-23 22:45（北京时间 `Asia/Shanghai`）
 - **版本与存储基线**：`0.2.0` / SQLite `schema 6` / 路由快照 `version 2`
-- **对应施工清单**：[V020 施工清单](../../goals/20261123-2225-v020-multi-agent-hardening-and-release.md) 、[AGY01 初始清单](../../goals/20261122-2143-antigravity-agent-support.md)
+- **对应施工清单**：[V020 施工清单](../archive/goals/20261123-2225-v020-multi-agent-hardening-and-release.md) 、[AGY01 初始清单](../archive/goals/20261122-2143-antigravity-agent-support.md)
 - **当前交付阶段**：`0.2.0` 已正式完成标准收尾 -- 功能提交 `d87587e` 已合入 `main`、固定 annotated tag `v0.2.0`（`6422db13`）、双分支与标签原子推送至 `origin` 并独立核验一致；本机托管服务 `local.wx-clawbot` 已切换至同一冻结制品 `0.2.0-d7356c74be88` 并恢复就绪。
 
 ---

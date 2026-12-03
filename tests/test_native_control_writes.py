@@ -24,7 +24,7 @@ def catalog():
 
 class WriteTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        base=Path(__file__).resolve().parents[1]/'.tmp/native-control-write-tests';base.mkdir(parents=True,exist_ok=True)
+        base=Path(__file__).resolve().parents[1]/'.tmp/tests/native-control-write-tests';base.mkdir(parents=True,exist_ok=True)
         self.temp=tempfile.TemporaryDirectory(dir=base);self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name);self.cwd=self.root/'project';self.cwd.mkdir()
         self.target=Target('s-owned','fixture',self.cwd)

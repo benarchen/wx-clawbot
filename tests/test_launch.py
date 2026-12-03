@@ -9,7 +9,7 @@ from wx_clawbot.hosts.launch import native_tui_command
 
 class LaunchTests(unittest.TestCase):
     def setUp(self):
-        root = Path(__file__).resolve().parents[1] / ".tmp" / "launch-tests"
+        root = Path(__file__).resolve().parents[1] / ".tmp" / "tests" / "launch-tests"
         root.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=root)
         self.addCleanup(self.temp.cleanup)

@@ -1,6 +1,6 @@
 # REC01 准入恢复验证记录
 
-本轮必要开发和本机恢复已通过，当前日常运行 `0.1.1`／schema 5；原等待任务已 completed，旧两条 unknown 保留但已解除占用。最终交接核对已通过，原生 Goal 实际返回 complete。进度以 [ROADMAP](../../ROADMAP.md) 和 [REC01 清单](../../goals/20261103-0020-admission-recovery-closeout.md) 为准。
+本轮必要开发和本机恢复已通过，当前日常运行 `0.1.1`／schema 5；原等待任务已 completed，旧两条 unknown 保留但已解除占用。最终交接核对已通过，原生 Goal 实际返回 complete。进度以 [ROADMAP](../../ROADMAP.md) 和 [REC01 清单](../archive/goals/20261103-0020-admission-recovery-closeout.md) 为准。
 
 ## 已确认根因
 

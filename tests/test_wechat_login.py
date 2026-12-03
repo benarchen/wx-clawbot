@@ -16,7 +16,7 @@ from test_wechat_state import message
 
 class LoginTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        root = Path(__file__).resolve().parents[1] / ".tmp" / "wechat-login-tests"
+        root = Path(__file__).resolve().parents[1] / ".tmp" / "tests" / "wechat-login-tests"
         root.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=root)
         self.addCleanup(self.temp.cleanup)

@@ -19,7 +19,7 @@ from wx_clawbot.cli import main
 
 class SchemaTests(unittest.TestCase):
     def setUp(self):
-        parent = Path(__file__).resolve().parents[1] / ".tmp" / "schema-tests"
+        parent = Path(__file__).resolve().parents[1] / ".tmp" / "tests" / "schema-tests"
         parent.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=parent)
         self.addCleanup(self.temp.cleanup)

@@ -1,6 +1,6 @@
 # 项目管理：PRJ01 契约与实现设计
 
-状态：本能力已随 0.1.11 公开发布并本机加载；835 项离线、专用原生、本人手机及真实忙碌保护验收通过，原项目注册配置保持。发布与实际加载见[0.1.11 交付](validation/project-management-release.md)，工程与手机证据见[验证记录](validation/project-management.md)，进度见 [ROADMAP](../ROADMAP.md)。范围与验收编号以[施工清单](../goals/20261108-2048-project-management.md)为准。
+状态：本能力已随 0.1.11 公开发布并本机加载；835 项离线、专用原生、本人手机及真实忙碌保护验收通过，原项目注册配置保持。发布与实际加载见[0.1.11 交付](validation/project-management-release.md)，工程与手机证据见[验证记录](validation/project-management.md)，进度见 [ROADMAP](../ROADMAP.md)。范围与验收编号以[施工清单](archive/goals/20261108-2048-project-management.md)为准。
 
 ## 命令与产品边界
 

@@ -15,7 +15,7 @@ from wx_clawbot.agents.codex import CodexConnection
 
 class ConnectionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        root = Path(__file__).resolve().parents[1] / ".tmp" / "w02-tests"
+        root = Path(__file__).resolve().parents[1] / ".tmp" / "tests" / "w02-tests"
         root.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=root)
         self.addCleanup(self.temp.cleanup)

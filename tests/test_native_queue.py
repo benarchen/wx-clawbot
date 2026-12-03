@@ -10,7 +10,7 @@ from wx_clawbot.agents.rpc import OutcomeUnknown
 
 class NativeQueueTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        root = Path(__file__).resolve().parents[1] / ".tmp" / "queue-tests"
+        root = Path(__file__).resolve().parents[1] / ".tmp" / "tests" / "queue-tests"
         root.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=root)
         self.addCleanup(self.temp.cleanup)

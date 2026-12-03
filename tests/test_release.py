@@ -12,7 +12,7 @@ from wx_clawbot.channels.private import write_json
 
 class ReleaseVerificationTests(unittest.TestCase):
     def setUp(self):
-        parent = Path(__file__).resolve().parents[1] / '.tmp/release-tests'
+        parent = Path(__file__).resolve().parents[1] / '.tmp/tests/release-tests'
         parent.mkdir(parents=True, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(dir=parent)
         self.addCleanup(temporary.cleanup)
@@ -115,7 +115,7 @@ class ReleaseBuildPlanTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('release_builder', project / 'scripts/build_release.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        parent = project / '.tmp/build-plan-test'
+        parent = project / '.tmp/tests/build-plan-test'
         parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=parent) as temporary:
             output = Path(temporary) / 'new-release'

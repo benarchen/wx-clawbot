@@ -19,7 +19,7 @@ def message(native_id=1, *, text="same text", context="context-new", created=100
 
 class StateTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        root = Path(__file__).resolve().parents[1] / ".tmp" / "wechat-tests"
+        root = Path(__file__).resolve().parents[1] / ".tmp" / "tests" / "wechat-tests"
         root.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=root)
         self.addCleanup(self.temp.cleanup)

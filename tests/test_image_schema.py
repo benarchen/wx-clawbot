@@ -14,7 +14,7 @@ from wx_clawbot.channels.wechat import Credentials
 
 class ImageSchemaTests(unittest.TestCase):
     def setUp(self):
-        parent = Path(__file__).resolve().parents[1] / '.tmp' / 'image-schema-tests'
+        parent = Path(__file__).resolve().parents[1] / '.tmp' / 'tests' / 'image-schema-tests'
         parent.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=parent)
         self.addCleanup(self.temp.cleanup)

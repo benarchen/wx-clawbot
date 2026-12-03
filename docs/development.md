@@ -48,7 +48,8 @@ editable 仅用于开发；正式制品不依赖开发路径。构建后端精�
 | `tests/test_*.py`、`tests/fixtures/` | unittest、最小 schema／SQL／ACP／格式样本 |
 | `tests/integration/` | 显式合成负载、冻结制品和真实原生入口；名字不决定是否可自动执行 |
 | `scripts/`、`config/` | 离线检查／制品准备，无身份模板 |
-| `docs/`、`goals/`、`.tmp/<task>/` | 正式主题文档、施工与证据、被忽略的临时资料 |
+| `docs/`、`docs/archive/goals/` | 正式主题文档与只读历史 Goal 归档（默认不作为现行真源） |
+| `workflows/`、`.tmp/tests/`、`.tmp/<task>/` | 项目专属 AI 执行 SOP、被忽略的单元测试临时根与过程资料 |
 
 完整职责关系见架构 F03；不要因目录表未列所有辅助文件而将其判为死代码。
 
@@ -58,7 +59,7 @@ editable 仅用于开发；正式制品不依赖开发路径。构建后端精�
 2. 从现有测试寻找最小复现和拒绝路径。路由优先看 `independent_target`／`native_identity`／`native_target_lifecycle`，多 Agent 与 Antigravity 看 `antigravity_acp`／`antigravity_manager`／`multi_agent`／`pre_iteration_remediation`，控制命令看 `native_controls*`／`control_journal`，恢复看 `recovery_state`／`admission_recovery`／`audit_remediation`，通道看 `wechat_*`，格式看 `markdown_*`。
 3. 用现有标准库／依赖和直接职责实现，补充有价值的边界回归；不为一次性情况扩通用框架，不把业务消息放 fixture。
 4. 按[测试指南](testing.md)运行相关检查和项目必要离线检查。涉及原生语义先保留静态／离线结论，再显式安排真实关卡，不能以 fake 通过结案。
-5. 同步受影响的产品、技术、架构图、追溯和 ROADMAP；按[维护触发](README.md#维护触发与核对)核对其他消费者。提交前检查公开内容；提交、发布与部署授权遵循 AGENTS，其中[标准收尾](../AGENTS.md#标准收尾)是本人明确授权的完整流程入口。
+5. 同步受影响的产品、技术、架构图、追溯和 ROADMAP；按[维护触发](README.md#维护触发与核对)核对其他消费者。提交前检查公开内容；提交、发布与部署授权遵循 AGENTS，其中[标准收尾](../AGENTS.md#标准收尾)（执行卡见 [release-closeout](../workflows/release-closeout.md)）是本人明确授权的完整流程入口。
 
 ## 合成数据与调试
 

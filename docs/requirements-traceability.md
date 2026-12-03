@@ -39,9 +39,9 @@ P05／P13 会话通知变更：[产品与技术专题](session-notifications.md)
 | TGT01／TGT02 | 微信独立选择、无页脚首次接入、准确 v1／v2 兼容 | sessions／catalog／controller；independent_target／native_identity／native_target_lifecycle／visible_launch | 对应功能证据及[0.1.8 发布](validation/native-session-release.md)；没有移动 ID 到标题或修改官方 CLI |
 | 原生规则 | 不保证热刷新、检测或自动阻断 | sessions／execution；rules_native 及真实实验入口 | [AUD01](validation/native-diagnostics-rules.md)的 0.166.0 实验与本人接受契约；不推广为所有版本内部缓存事实 |
 | 微信上下文 | 不猜 TTL、未知投递保护 | channels／delivery；context_observation／context_recheck 测试 | W04、W08 已记录观察和确定性故障；自然失效触发仍未验证 |
-| AUD02（0.1.16） | 静态审计缺陷修复、0o600 权限加固、`execution_control` 拆分与事务统一 | `execution.py`、`execution_control.py`、`runtime_state.py`、`channels/private.py`、`service.py`；[test_audit_remediation](../tests/test_audit_remediation.py) | [AUD02 清单](../goals/20261118-1823-audit-remediation.md)、[0.1.16 发布](validation/audit-remediation-release.md) |
+| AUD02（0.1.16） | 静态审计缺陷修复、0o600 权限加固、`execution_control` 拆分与事务统一 | `execution.py`、`execution_control.py`、`runtime_state.py`、`channels/private.py`、`service.py`；[test_audit_remediation](../tests/test_audit_remediation.py) | [AUD02 清单](archive/goals/20261118-1823-audit-remediation.md)、[0.1.16 发布](validation/audit-remediation-release.md) |
 | 版本自适应（0.1.17） | Codex `[0.169.0, 0.300.0)` SemVer 向前自适应与严格模式开关 | `agents/codex.py`、`native_controls.py`、`async_questions.py`；[test_codex_connection](../tests/test_codex_connection.py) | [0.1.17 发布](validation/codex-forward-compatibility-release.md)；`image_input` 仍保持静态白名单 |
-| AGY01／V020（0.2.0） | 多 Agent 架构、Antigravity `agy acp`、单图、`ControlJournal` 与 `admission-release` 对称治理 | `agents/antigravity*.py`、`agents/acp_rpc.py`、`agents/registry.py`、`admission_ops.py`；[test_antigravity_acp](../tests/test_antigravity_acp.py)、[test_multi_agent](../tests/test_multi_agent.py) | [V020 清单](../goals/20261123-2225-v020-multi-agent-hardening-and-release.md)、[0.2.0 发布](validation/v020-multi-agent-release.md)（`agy 1.5.14` 隔离 9 步自测） |
+| AGY01／V020（0.2.0） | 多 Agent 架构、Antigravity `agy acp`、单图、`ControlJournal` 与 `admission-release` 对称治理 | `agents/antigravity*.py`、`agents/acp_rpc.py`、`agents/registry.py`、`admission_ops.py`；[test_antigravity_acp](../tests/test_antigravity_acp.py)、[test_multi_agent](../tests/test_multi_agent.py) | [V020 清单](archive/goals/20261123-2225-v020-multi-agent-hardening-and-release.md)、[0.2.0 发布](validation/v020-multi-agent-release.md)（`agy 1.5.14` 隔离 9 步自测） |
 | 零常驻待机（0.2.1） | `agy acp` 启动零进程 `standby`、单飞唤醒、5 分钟空闲回收、40 分钟安全轮换与 `/agy restart` | `agents/antigravity_manager.py`、`runtime_lifecycle.py`、`native_controls.py`；[test_antigravity_manager](../tests/test_antigravity_manager.py)、[test_pre_iteration_remediation](../tests/test_pre_iteration_remediation.py) | [0.2.1 发布](validation/v021-agy-lifecycle-release.md)（`agy 1.5.20` 隔离 7 步自测，杜绝 Keychain 账号覆写） |
 
 ## 使用与维护
@@ -54,7 +54,7 @@ P05／P13 会话通知变更：[产品与技术专题](session-notifications.md)
 
 0.1.13 仅补正可见启动的制品环境固定，不改变产品能力、协议兼容或数据格式；新增回归与真实复测见[启动修复记录](validation/visible-launch-manifest.md)。
 
-[施工清单](../goals/20261109-2349-native-control-commands.md) C01 至 C08 → [原生命令契约](native-controls.md) → `commands.py`／`controller.py`／`native_controls.py`／`agents/codex.py`／`execution.py` → [查询与语法测试](../tests/test_native_controls.py)、连接／控制器测试及[授权专用探针](../tests/integration/native_controls_probe.py) → [阶段证据](validation/native-controls.md)。查询阶段的离线通过不能代替设置写入、竞争、原生与手机关卡，原 P／V 编号保持。
+[施工清单](archive/goals/20261109-2349-native-control-commands.md) C01 至 C08 → [原生命令契约](native-controls.md) → `commands.py`／`controller.py`／`native_controls.py`／`agents/codex.py`／`execution.py` → [查询与语法测试](../tests/test_native_controls.py)、连接／控制器测试及[授权专用探针](../tests/integration/native_controls_probe.py) → [阶段证据](validation/native-controls.md)。查询阶段的离线通过不能代替设置写入、竞争、原生与手机关卡，原 P／V 编号保持。
 
 `test_native_control_writes.py`／`test_control_journal.py`／`test_native_control_process.py` 覆盖联合字段、Fast、忙碌、事件、磁盘和隔离进程崩溃；Controller 覆盖接收预留／派发锁及活跃交互。T20／T23 的原生竞争及 Fast 证明范围按本人接受边界验收，不承诺桌面原子保护。T24 即时 TUI 旧显示与实际新值差异保留；桌面手动后续采用已有准确 turn_context，不能扩写为即时 UI 刷新保证。
 

@@ -1,6 +1,6 @@
 # TGT02：无状态栏 ID 的原生会话接入验证
 
-状态：G00 至 G09、T01 至 T32 适用范围及 A01 至 A12 已验收通过，工程候选交付完成。工程验收时沿用 0.1.7／schema 6 且未部署；本人后续授权的 0.1.8 已发布并完成本机切换，日常不再要求显示 ID，见[发布记录](native-session-release.md)。本页保留工程阶段证据，范围见[施工清单](../../goals/20261107-1453-native-session-no-footer.md)，行为见[身份契约](../native-session-identity.md)，[机器摘要](native-session-no-footer.json)仅保存可公开结果。
+状态：G00 至 G09、T01 至 T32 适用范围及 A01 至 A12 已验收通过，工程候选交付完成。工程验收时沿用 0.1.7／schema 6 且未部署；本人后续授权的 0.1.8 已发布并完成本机切换，日常不再要求显示 ID，见[发布记录](native-session-release.md)。本页保留工程阶段证据，范围见[施工清单](../archive/goals/20261107-1453-native-session-no-footer.md)，行为见[身份契约](../native-session-identity.md)，[机器摘要](native-session-no-footer.json)仅保存可公开结果。
 
 ## 协议基线
 

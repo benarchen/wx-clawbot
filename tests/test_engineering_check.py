@@ -13,12 +13,12 @@ class EngineeringCheckTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('engineering_check', project / 'scripts/check.py')
         self.check = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.check)
-        parent = project / '.tmp/check-entry-tests'
+        parent = project / '.tmp/tests/check-entry-tests'
         parent.mkdir(parents=True, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(dir=parent)
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        for name in ('docs', 'goals', 'tests', 'src/wx_clawbot'):
+        for name in ('docs', 'workflows', 'tests', 'src/wx_clawbot'):
             (self.root / name).mkdir(parents=True, exist_ok=True)
         (self.root / 'README.md').write_text('# Test\n当前代码版本为 `1.2.3`，schema 6。同步追问回答数组，异步 q1 字符串。\n')
         (self.root / 'AGENTS.md').write_text('# Synthetic rules\n')
@@ -38,6 +38,25 @@ class EngineeringCheckTests(unittest.TestCase):
     def test_broken_local_anchor_is_refused(self):
         path = self.root / 'README.md'
         path.write_text(path.read_text() + '\n[missing](#does-not-exist)\n')
+        with self.assertRaises(ValueError):
+            self.check.documents(self.root)
+
+    def test_workflows_broken_link_is_refused(self):
+        (self.root / 'workflows/README.md').write_text('[missing](../docs/missing.md)\n')
+        with self.assertRaises(ValueError):
+            self.check.documents(self.root)
+
+    def test_archive_internal_links_are_skipped_but_active_links_to_archive_checked(self):
+        archive_dir = self.root / 'docs/archive/goals'
+        archive_dir.mkdir(parents=True, exist_ok=True)
+        (archive_dir / 'old.md').write_text('[stale](../docs/old-path.md)\n')
+        (self.root / 'ROADMAP.md').write_text(
+            '## 最近完成\n- [旧档](docs/archive/goals/old.md)\n\n## 最近验证\n'
+        )
+        self.check.documents(self.root)
+        (self.root / 'ROADMAP.md').write_text(
+            '## 最近完成\n- [缺失](docs/archive/goals/missing.md)\n\n## 最近验证\n'
+        )
         with self.assertRaises(ValueError):
             self.check.documents(self.root)
 

@@ -11,7 +11,7 @@ from wx_clawbot.sessions import SessionBinding, SessionUnbound, verify_binding
 
 class BindingTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        root = Path(__file__).resolve().parents[1] / ".tmp" / "binding-tests"
+        root = Path(__file__).resolve().parents[1] / ".tmp" / "tests" / "binding-tests"
         root.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=root)
         self.addCleanup(self.temp.cleanup)

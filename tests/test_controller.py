@@ -25,7 +25,7 @@ from test_wechat_state import message
 
 class ControllerTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        parent = Path(__file__).resolve().parents[1] / ".tmp" / "controller-tests"
+        parent = Path(__file__).resolve().parents[1] / ".tmp" / "tests" / "controller-tests"
         parent.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=parent)
         self.addCleanup(self.temp.cleanup)

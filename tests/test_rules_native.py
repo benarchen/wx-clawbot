@@ -58,7 +58,7 @@ class RulesNativeGuardTests(unittest.TestCase):
         self.assert_phase_rejected('boundaries','tested',boundaries_completed=True)
 
     def assert_phase_rejected(self, action, phase, **fields):
-        parent = Path(__file__).resolve().parents[1] / '.tmp/native-diagnostics-rules'
+        parent = Path(__file__).resolve().parents[1] / '.tmp/tests/native-diagnostics-rules'
         parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=parent) as temporary:
             root = Path(temporary)
@@ -69,7 +69,7 @@ class RulesNativeGuardTests(unittest.TestCase):
             host.assert_not_called()
 
     def test_startup_failure_is_captured_privately_before_any_native_execution(self):
-        parent = Path(__file__).resolve().parents[1] / '.tmp/native-diagnostics-rules'
+        parent = Path(__file__).resolve().parents[1] / '.tmp/tests/native-diagnostics-rules'
         parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix='diagnostic space ', dir=parent) as temporary:
             root = Path(temporary)
@@ -92,7 +92,8 @@ class RulesNativeGuardTests(unittest.TestCase):
             self.assertFalse((root / (launch_id + '.boot.json')).exists())
 
     def test_frozen_parent_manifest_is_explicit_in_child_command(self):
-        parent = Path(__file__).resolve().parents[1] / '.tmp/native-diagnostics-rules'
+        parent = Path(__file__).resolve().parents[1] / '.tmp/tests/native-diagnostics-rules'
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=parent) as temporary:
             root = Path(temporary)
             launch_id = 'b' * 32
@@ -117,7 +118,8 @@ class RulesNativeGuardTests(unittest.TestCase):
         from wx_clawbot.hosts.discovery import TerminalEndpoint
         from wx_clawbot.hosts.process import ProcessIdentity
         from wx_clawbot.sessions import SessionBinding
-        parent = Path(__file__).resolve().parents[1] / '.tmp/native-diagnostics-rules'
+        parent = Path(__file__).resolve().parents[1] / '.tmp/tests/native-diagnostics-rules'
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=parent) as temporary:
             root = Path(temporary)
             binding = SessionBinding(TerminalEndpoint('owned-terminal',
@@ -144,7 +146,8 @@ class RulesNativeGuardTests(unittest.TestCase):
             self.assertEqual(saved['binding']['endpoint']['process']['pid'],123)
 
     def test_experiment_result_requires_exact_single_business_input(self):
-        parent = Path(__file__).resolve().parents[1] / '.tmp/native-diagnostics-rules'
+        parent = Path(__file__).resolve().parents[1] / '.tmp/tests/native-diagnostics-rules'
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         for clients in (['own'],['own','foreign']):
             with self.subTest(clients=clients),tempfile.TemporaryDirectory(dir=parent) as temporary:
                 root=Path(temporary);path=root/'case.json'
@@ -166,7 +169,8 @@ class RulesNativeGuardTests(unittest.TestCase):
                 self.assertEqual(saved['business_users'],len(clients))
 
     def test_connection_diagnostic_cannot_reopen_an_existing_ledger(self):
-        parent=Path(__file__).resolve().parents[1]/'.tmp/native-diagnostics-rules'
+        parent=Path(__file__).resolve().parents[1]/'.tmp/tests/native-diagnostics-rules'
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=parent) as temporary:
             root=Path(temporary);(root/'runtime.sqlite3').write_bytes(b'owned existing state')
             with patch.object(self.module,'HostLifecycle') as host:

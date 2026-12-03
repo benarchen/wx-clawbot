@@ -1,6 +1,6 @@
 # HOST01：宿主生命周期恢复验证记录
 
-施工定义见 [Goal 清单](../../goals/20261029-1038-host-lifecycle-recovery.md)，当前进度只见 [ROADMAP](../../ROADMAP.md)。G00 至 G06、A01 至 A12 已通过，最终交付见文末；原生 Goal 已实际 complete；机器可读摘要见 [JSON](host-lifecycle-recovery.json)。
+施工定义见 [Goal 清单](../archive/goals/20261029-1038-host-lifecycle-recovery.md)，当前进度只见 [ROADMAP](../../ROADMAP.md)。G00 至 G06、A01 至 A12 已通过，最终交付见文末；原生 Goal 已实际 complete；机器可读摘要见 [JSON](host-lifecycle-recovery.json)。
 
 ## 现场问题与判断边界
 

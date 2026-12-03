@@ -1,6 +1,6 @@
 # REC01 全项目检查与收尾
 
-状态：`0.1.1`／schema 5 已在原本机入口加载，原阻塞任务唯一执行并 completed，历史 unknown 保留且占用释放。开发、本机恢复和必要审查通过，最终文档交接通过，原生 Goal 已实际 complete。实际状态以 [ROADMAP](../../ROADMAP.md)、[施工清单](../../goals/20261103-0020-admission-recovery-closeout.md)和[验证记录](admission-recovery.md)为准。
+状态：`0.1.1`／schema 5 已在原本机入口加载，原阻塞任务唯一执行并 completed，历史 unknown 保留且占用释放。开发、本机恢复和必要审查通过，最终文档交接通过，原生 Goal 已实际 complete。实际状态以 [ROADMAP](../../ROADMAP.md)、[施工清单](../archive/goals/20261103-0020-admission-recovery-closeout.md)和[验证记录](admission-recovery.md)为准。
 
 ## 检查范围与方式
 

@@ -2,7 +2,7 @@
 
 适用基线：应用 0.1.8／schema 6／路由快照 version 2，开工 HEAD `8278de5645a57f2fc0348b746d59899bfe0bdadd`、dev。本人明确开工后，仅整理授权文档；正文、五类图、跨文档复核与交付物已完成，必要检查通过。原生 Goal 于 2026-11-08 02:16 实际 complete，关闭记录见施工清单。
 
-施工入口：[DOC01](../../goals/20261108-0130-project-documentation-restructure.md)，现行导航见[文档入口](../README.md)。本页是带时点的审计证据，不成为第二份产品／协议／进度权威。[机器摘要](documentation-restructure.json)与本文同步，原始盘点、对比、渲染和检查仅在被忽略的项目临时目录。
+施工入口：[DOC01](../archive/goals/20261108-0130-project-documentation-restructure.md)，现行导航见[文档入口](../README.md)。本页是带时点的审计证据，不成为第二份产品／协议／进度权威。[机器摘要](documentation-restructure.json)与本文同步，原始盘点、对比、渲染和检查仅在被忽略的项目临时目录。
 
 ## 盘点与保存策略
 

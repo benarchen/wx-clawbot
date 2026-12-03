@@ -42,7 +42,7 @@ class RemovedRegistrationTests(unittest.IsolatedAsyncioTestCase):
 @unittest.skipUnless(shutil.which("git"), "Local Git required for repository/worktree identity tests")
 class RepositoryIdentityTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        parent = Path(__file__).resolve().parents[1] / ".tmp" / "admission-tests"
+        parent = Path(__file__).resolve().parents[1] / ".tmp" / "tests" / "admission-tests"
         parent.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=parent)
         self.addCleanup(self.temp.cleanup)

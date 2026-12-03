@@ -1,6 +1,6 @@
 # PRJ01：项目管理候选验证与交付
 
-状态：2026-11-08 23:48，PRJ01 工程、835 项检查、专用真实原生及本人手机闭环验收完成；测试终端已准确清理，原日常制品／注册配置恢复，新增任务与回执保留。G00 至 G09、T01 至 T34、A01 至 A15 和 D01 至 D08 的证据齐备，原生 Goal 已实际标记 complete。后续已随 0.1.11 正式发布／部署，见[发布记录](project-management-release.md)；下方带日期章节保留各自验收时点。规范与范围见[施工清单](../../goals/20261108-2048-project-management.md)，使用／技术设计见[专题](../project-management.md)，当前进度以 [ROADMAP](../../ROADMAP.md) 为准。
+状态：2026-11-08 23:48，PRJ01 工程、835 项检查、专用真实原生及本人手机闭环验收完成；测试终端已准确清理，原日常制品／注册配置恢复，新增任务与回执保留。G00 至 G09、T01 至 T34、A01 至 A15 和 D01 至 D08 的证据齐备，原生 Goal 已实际标记 complete。后续已随 0.1.11 正式发布／部署，见[发布记录](project-management-release.md)；下方带日期章节保留各自验收时点。规范与范围见[施工清单](../archive/goals/20261108-2048-project-management.md)，使用／技术设计见[专题](../project-management.md)，当前进度以 [ROADMAP](../../ROADMAP.md) 为准。
 
 ## 基线与实际验证
 

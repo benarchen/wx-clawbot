@@ -15,11 +15,20 @@ import uuid
 
 
 def documents(project):
-    for folder in ('docs', 'goals', 'config', 'tests/fixtures'):
+    for folder in ('docs', 'config', 'tests/fixtures'):
         for path in (project / folder).rglob('*.json'):
             json.loads(path.read_text())
-    for path in [project / 'README.md', project / 'AGENTS.md', project / 'ROADMAP.md',
-                 *(project / 'docs').rglob('*.md'), *(project / 'goals').rglob('*.md')]:
+    markdown_paths = [
+        project / 'README.md',
+        project / 'AGENTS.md',
+        project / 'ROADMAP.md',
+        *(
+            path for path in (project / 'docs').rglob('*.md')
+            if 'archive' not in path.relative_to(project / 'docs').parts
+        ),
+        *(project / 'workflows').rglob('*.md'),
+    ]
+    for path in markdown_paths:
         for target in re.findall(r'\[[^\]]*\]\(([^\s)]+)\)', path.read_text()):
             url = urllib.parse.urlsplit(target)
             if not url.scheme and url.path and not (path.parent / urllib.parse.unquote(url.path)).exists():

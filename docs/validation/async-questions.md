@@ -1,6 +1,6 @@
 # ASK01 异步提问验证记录
 
-状态：ASK01 已验收交付，原生 Goal 于 2026-11-03 21:31 实际返回 complete；G00 至 G09、T01 至 T32、A01 至 A12 必要范围通过。0.1.2／schema 6 在原托管入口健康运行，手机、资源、数据及文档交接完整。进度见 [ROADMAP](../../ROADMAP.md) 和[施工清单](../../goals/20261103-1038-async-question-bridge.md)。
+状态：ASK01 已验收交付，原生 Goal 于 2026-11-03 21:31 实际返回 complete；G00 至 G09、T01 至 T32、A01 至 A12 必要范围通过。0.1.2／schema 6 在原托管入口健康运行，手机、资源、数据及文档交接完整。进度见 [ROADMAP](../../ROADMAP.md) 和[施工清单](../archive/goals/20261103-1038-async-question-bridge.md)。
 
 ## 已确认基线与复现
 

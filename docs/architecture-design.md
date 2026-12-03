@@ -289,7 +289,7 @@ native 事件只有一个 Execution 消费者；明确无用的文本增量可�
 
 ## 13. 实施顺序与交付边界
 
-原 W00 至 W08 施工顺序保留在[初始计划](../goals/implementation-plan.md)，后续按独立 Goal 演进。当前架构页不保留待实现叙事；下一步以 ROADMAP 为准。文档整改不升级产品、不运行真实测试或部署。
+原 W00 至 W08 施工顺序保留在[初始计划](archive/goals/implementation-plan.md)，后续按独立 Goal 演进。当前架构页不保留待实现叙事；下一步以 ROADMAP 为准。文档整改不升级产品、不运行真实测试或部署。
 
 ## 14. 来源与待确认项
 

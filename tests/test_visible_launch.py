@@ -18,7 +18,7 @@ from wx_clawbot.launcher import launch_argv
 
 class VisibleTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        root = Path(__file__).resolve().parents[1] / ".tmp" / "w05-tests"
+        root = Path(__file__).resolve().parents[1] / ".tmp" / "tests" / "w05-tests"
         root.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=root)
         self.addCleanup(self.temp.cleanup)

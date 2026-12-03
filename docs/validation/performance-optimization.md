@@ -1,6 +1,6 @@
 # PERF01 性能优化交付与验证
 
-基线：`720cb073f62ee490d4c7fa53cdd00948d6f268f3`，开发版本 `0.1.0.dev0`。范围及验收以 [PERF01 清单](../../goals/20261031-2132-performance-optimization.md) 为准。
+基线：`720cb073f62ee490d4c7fa53cdd00948d6f268f3`，开发版本 `0.1.0.dev0`。范围及验收以 [PERF01 清单](../archive/goals/20261031-2132-performance-optimization.md) 为准。
 
 本报告记录 2026-10-31 的开发验收：当时候选在隔离源码和独立解释器内实施，日常服务仍使用原工作区，真实账本保持 schema 3。交付完整源码／测试补丁及正式数据，不自动应用、迁移、重启、提交或发布。正式进度以 [ROADMAP](../../ROADMAP.md) 及最终验收表为准。
 

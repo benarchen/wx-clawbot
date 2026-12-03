@@ -58,7 +58,7 @@ asyncio.run(main())
 
 class ProcessTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        base=Path(__file__).resolve().parents[1]/'.tmp/native-control-process';base.mkdir(parents=True,exist_ok=True)
+        base=Path(__file__).resolve().parents[1]/'.tmp/tests/native-control-process';base.mkdir(parents=True,exist_ok=True)
         self.temp=tempfile.TemporaryDirectory(dir=base);self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name);(self.root/'project').mkdir()
         sockets=tempfile.TemporaryDirectory(prefix='wx-ctrl-',dir='/tmp');self.addCleanup(sockets.cleanup)

@@ -17,7 +17,7 @@ from wx_clawbot.project_control import project_operation
 
 class RegistryFixture:
     def setup_registry(self):
-        parent = Path(__file__).resolve().parents[1] / '.tmp/prj01-tests'
+        parent = Path(__file__).resolve().parents[1] / '.tmp/tests/prj01-tests'
         parent.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=parent)
         self.addCleanup(self.temp.cleanup)

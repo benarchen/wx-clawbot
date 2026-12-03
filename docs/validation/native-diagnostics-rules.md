@@ -2,7 +2,7 @@
 
 状态：本人已明确接受原生限制方案，代码、候选制品、真实动态关卡与责任契约验收通过，原生 Goal 已实际 complete。R01 真实断连日志与恢复通过；R02 同一原会话九轮反例及匹配源码核对完成。工程验收时未部署或执行 Git 写操作，后续 0.1.4 Git 交付已按本人新授权完成，见[发布记录](aud01-publication.md)；真实微信发送为零；原生共十轮 completed，其中一次启动握手、九次实验队列提交。
 
-[施工清单](../../goals/20261104-2338-native-diagnostics-rules.md)、[当前进度](../../ROADMAP.md)、[机器摘要](native-diagnostics-rules.json)。
+[施工清单](../archive/goals/20261104-2338-native-diagnostics-rules.md)、[当前进度](../../ROADMAP.md)、[机器摘要](native-diagnostics-rules.json)。
 
 ## R01 实现和验证
 
