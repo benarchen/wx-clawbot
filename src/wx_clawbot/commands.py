@@ -11,13 +11,12 @@ class CommandError(ValueError):
     pass
 
 
-ALIASES = {"ss": "sessions", "s": "send", "f": "focus", "uf": "unfocus",
-           "a": "attach", "ua": "detach"}
-NO_ARGUMENTS = {"projects", "unfocus", "detach", "help"}
+ALIASES = {"ss": "sessions", "f": "focus"}
+NO_ARGUMENTS = {"help"}
 OPTIONAL_TEXT = {"sessions", "new"}
 OPTIONAL_ID = {"status", "stop"}
 REQUEST_ID = re.compile(r"[A-Za-z0-9_.:-]{1,128}\Z")
-NATIVE_CONTROLS = frozenset({"model", "fast", "codex", "agy", "agent"})
+NATIVE_CONTROLS = frozenset({"model", "agent"})
 MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}\Z")
 
 
@@ -35,14 +34,19 @@ def parse_project(value, *, local=False):
     try:
         args = shlex.split(value)
     except ValueError:
-        raise CommandError("项目参数引号无效，请用 /project 查看列表。") from None
+        raise CommandError("项目参数引号无效，请用 /project 刷新列表。") from None
     action = args.pop(0) if args else "list"
     result = {"action": action}
-    if action in {"list", "check"}:
-        if action == "check" and len(args) == 2 and args[0] == "--request":
+    if action == "list":
+        if args:
+            raise CommandError("用法：/project。")
+    elif action == "check":
+        if not local:
+            raise CommandError("微信端已移除 /project check，请用 /project 刷新列表，或在本机运行 wx-clawbot project check。")
+        if len(args) == 2 and args[0] == "--request":
             result["request"] = args[1]
         elif args:
-            raise CommandError("用法：/project list 或 /project check。")
+            raise CommandError("用法：project check [--request <请求 ID>]。")
     elif action == "remove":
         if len(args) != 1:
             raise CommandError("用法：/project remove <别名>。")
@@ -54,7 +58,7 @@ def parse_project(value, *, local=False):
         if len(args) == 3:
             result["alias"] = args[2]
     else:
-        raise CommandError("项目子命令：list、add、remove、check；初始化请在本机操作。")
+        raise CommandError("用法：/project（隐藏子命令：add、remove）；初始化与检查请在本机操作。")
     return result
 
 
@@ -67,27 +71,50 @@ def parse_command(value: str) -> Command:
     match = re.fullmatch(r"/([A-Za-z]+)(?:[ \t]+([\s\S]*))?", stripped)
     if match is None:
         raise CommandError("命令格式无效，请使用 /help。")
-    name = ALIASES.get(match[1], match[1])
+    raw_name = match[1]
     argument = match[2] or ""
+    if raw_name == "uf":
+        if argument.strip():
+            raise CommandError("该命令不接受参数。")
+        return Command("focus", argument="off")
+    if raw_name == "unfocus":
+        raise CommandError("该命令已合并，请改用 /focus off 或 /uf。")
+    if raw_name == "projects":
+        raise CommandError("该命令已移除，请改用 /project。")
+    if raw_name == "fast":
+        raise CommandError("该命令已合并，请改用 /model fast、/model fast on 或 /model fast off。")
+    if raw_name == "codex":
+        raise CommandError("该命令已合并，请改用 /agent 查看当前后端状态。")
+    if raw_name == "agy":
+        if argument.strip() == "restart":
+            raise CommandError("该命令已合并，请改用 /agent restart。")
+        raise CommandError("该命令已合并，请改用 /agent（或 /agent restart）。")
+    name = ALIASES.get(raw_name, raw_name)
     if name in NATIVE_CONTROLS:
         argument = argument.strip()
         if name == "model":
             if argument in {"", "list"}:
                 return Command(name, argument=argument or "get")
+            if argument == "fast":
+                return Command(name, argument="fast", text="get")
+            fast_match = re.fullmatch(r"fast[ \t]+(on|off)", argument)
+            if fast_match is not None:
+                return Command(name, argument="fast", text=fast_match[1])
             list_match = re.fullmatch(r"list[ \t]+(codex|agy|antigravity)", argument, re.IGNORECASE)
             if list_match is not None:
                 return Command(name, argument="list", agent=normalize_agent(list_match[1]))
             setting = re.fullmatch(r"set[ \t]+([^ \t\r\n]+)(?:[ \t]+([a-z][a-z0-9_-]{0,31}))?", argument)
             if setting and MODEL_ID.fullmatch(setting[1]):
                 return Command(name, argument="set", text=setting[1], reasoning=setting[2])
-            raise CommandError("用法：/model、/model list [codex|agy] 或 /model set <模型名称> [推理强度]；省略强度用模型目录默认。")
-        if name == "fast" and argument in {"", "on", "off"}:
-            return Command(name, argument=argument or "get")
-        if name in {"codex", "agy", "agent"} and argument == "status":
-            return Command(name, argument=argument)
-        if name == "agy" and argument == "restart":
-            return Command(name, argument=argument)
-        raise CommandError("用法：/fast、/fast on、/fast off、/codex status、/agy status、/agy restart 或 /agent status；帮助请用 /help。")
+            raise CommandError("用法：/model、/model list [codex|agy]、/model set <模型名称> [推理强度] 或 /model fast [on|off]；省略强度用模型目录默认。")
+        if name == "agent":
+            if argument == "":
+                return Command(name, argument="status")
+            if argument == "restart":
+                return Command(name, argument="restart")
+            if argument == "status":
+                raise CommandError("该命令已精简，请改用 /agent（或 /agent restart）。")
+            raise CommandError("用法：/agent 或 /agent restart；帮助请用 /help。")
     if name == "project":
         parse_project(argument)
         return Command(name, argument=argument)
@@ -130,17 +157,16 @@ def parse_command(value: str) -> Command:
         if (not argument and name not in OPTIONAL_ID) or (argument and not REQUEST_ID.fullmatch(argument)):
             raise CommandError("请提供准确的请求或任务 ID。")
         return Command(name, argument=argument)
-    if name in {"focus", "attach", "send"}:
-        target = re.fullmatch(r"([1-9][0-9]{0,5})(?:[ \t\r\n]([\s\S]*))?",
-                              argument if name == "send" else argument.strip())
+    if name == "focus":
+        stripped_arg = argument.strip()
+        if stripped_arg.lower() == "off":
+            return Command(name, argument="off")
+        target = re.fullmatch(r"([1-9][0-9]{0,5})(?:[ \t\r\n]([\s\S]*))?", stripped_arg)
         if target is None:
-            raise CommandError("请使用当前列表中的正整数序号。")
-        text = target[2] or ""
-        if name == "send" and not text.strip():
-            raise CommandError("请在会话序号后提供指令。")
-        if name != "send" and text.strip():
-            raise CommandError("该命令只接受一个会话序号。")
-        return Command(name, index=int(target[1]), text=text)
+            raise CommandError("用法：/focus <序号> 或 /focus off（序号须为当前列表正整数）。")
+        if (target[2] or "").strip():
+            raise CommandError("该命令只接受一个会话序号或 off。")
+        return Command(name, index=int(target[1]))
     if name == "answer":
         request = re.fullmatch(r"([^ \t]+)[ \t]+([\s\S]+)", argument.strip())
         if request is None or not REQUEST_ID.fullmatch(request[1]) or not request[2].strip():

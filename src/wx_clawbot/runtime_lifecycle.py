@@ -199,10 +199,10 @@ class BridgeRuntime:
     def prepare(self, message):
         if not getattr(message, "content", ()) and not getattr(message, "error", None):
             command = parse_command(message.text)
-            if command.name in {"project", "projects"} and self.project_manager is not None:
-                args = parse_project(command.argument) if command.name == "project" else {"action": "list"}
+            if command.name == "project" and self.project_manager is not None:
+                args = parse_project(command.argument)
                 if args.get("action") == "list":
-                    args["prune"] = True
+                    args["sync"] = True
                 return self.project_command(message, args)
         return self.controller.prepare(message)
 
@@ -210,7 +210,7 @@ class BridgeRuntime:
         from .project_registry import ProjectError, describe
         from .config import ConfigError
         action = args.pop("action")
-        if action in {"add", "remove"} or (action == "list" and args.get("prune")):
+        if action in {"add", "remove"} or (action == "list" and (args.get("prune") or args.get("sync"))):
             args["request"] = "wx-prj-" + hashlib.sha256(message.message_id.encode()).hexdigest()[:32]
         try:
             async with asyncio.timeout(30):

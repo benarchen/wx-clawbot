@@ -9,12 +9,12 @@
 | `/model` | 查询选中会话的模型和思考等级（Codex 与 Antigravity 均支持） |
 | `/model list [codex\|agy]` | 跟随当前聚焦会话或显式指定后端查询模型目录，无需选择会话 |
 | `/model set <模型名称> [推理强度]` | 设置选中会话的模型及推理强度；Codex 省略使用目录默认，Antigravity 支持基础名加等级或完整 `modelId` |
-| `/fast` | 查询当前档位与 Fast 支持情况，不 toggle（仅 Codex，Antigravity 明确拒绝） |
-| `/fast on`、`/fast off` | 请求显式开启／关闭，仅影响选中 Codex 会话（Antigravity 明确拒绝） |
-| `/codex status`、`/agy status`、`/agent status` | 查询对应后端设置、运行／队列、可用额度或上下文占用，Antigravity 另展示子进程状态／空闲／运行时长及可复制的 `agy --conversation <uuid>` 代码块 |
-| `/agy restart`（0.2.1 起） | 空闲时立即关闭后台 `agy acp --stdio` 进入 `standby`（0 进程），无需聚焦；活跃／排队／审批时拒绝，已待机幂等返回 |
+| `/model fast` | 查询当前档位与 Fast 支持情况，不 toggle（仅 Codex，Antigravity 明确拒绝） |
+| `/model fast on`、`/model fast off` | 请求显式开启／关闭，仅影响选中 Codex 会话（Antigravity 明确拒绝） |
+| `/agent` | 按当前选中会话自动查询对应后端设置、运行／队列、可用额度或上下文占用，Antigravity 另展示子进程状态／空闲／运行时长及可复制的 `agy --conversation <uuid>` 代码块 |
+| `/agent restart` | 空闲时立即关闭后台 `agy acp --stdio` 进入 `standby`（0 进程），无需聚焦；活跃／排队／审批时拒绝，已待机幂等返回 |
 
-0.1.12 已实现 Codex 原生修改入口，0.2.0 扩展至 Antigravity 对称控制，0.2.1 新增 `/agy restart`。原生版本／准确目标／忙碌／交互／占用／容量与确认条件不满足时明确拒绝或保留未知。0.169.0 已有联合设置、默认／显式推理、同值、Fast、手机及桌面后续采用、busy 拒绝和最终清理证据；旧单字段候选证据保留原适用范围。版本适配采用 SemVer 向前自适应门禁（`[0.169.0, 0.300.0)` 兼容放行，支持环境变量 `WX_CLAWBOT_STRICT_NATIVE_VERSIONS=1` 强制白名单）。`/status` 仍是桥接任务／占用／投递查询；`/help` 设「Agent 控制命令」分组，不创建 `/codex help` 或把帮助冒充原生功能。每条用途尽量不超过 20 字。
+0.1.12 已实现 Codex 原生修改入口，0.2.0 扩展至 Antigravity 对称控制，0.2.1 新增 `agy` 子进程手动回收；后续精简命令集将 `/fast` 并入 `/model fast [on|off]`，将 `/codex status`、`/agy status`、`/agent status` 与 `/agy restart` 统一收口至 `/agent` 与 `/agent restart`。原生版本／准确目标／忙碌／交互／占用／容量与确认条件不满足时明确拒绝或保留未知。0.169.0 已有联合设置、默认／显式推理、同值、Fast、手机及桌面后续采用、busy 拒绝和最终清理证据；旧单字段候选证据保留原适用范围。版本适配采用 SemVer 向前自适应门禁（`[0.169.0, 0.300.0)` 兼容放行，支持环境变量 `WX_CLAWBOT_STRICT_NATIVE_VERSIONS=1` 强制白名单）。`/status` 仍是桥接任务／占用／投递查询；`/help` 设「模型与 Agent 控制」分组，不创建 `/codex help` 或把帮助冒充原生功能。每条用途尽量不超过 20 字。
 
 ## 身份与读取
 
@@ -74,5 +74,5 @@ RPC 前提交 intent；同一消息命中任何既有记录均不再发送。con
 
 - `/model list` 优先跟随当前聚焦会话的后端，也支持显式 `/model list codex` 或 `/model list agy`；未聚焦时可回退至缓存的 Antigravity 目录。
 - Antigravity `/model set` 自 0.2.0 起与 Codex 对称接入私有 `ControlJournal`（`native-controls/`）：发送 ACP `session/set_config_option` 前登记 `message_id` 与指纹意图；对不支持思考等级的模型传入推理强度在写 RPC 前直接拒绝；同值返回 `unchanged` 不发写请求；重复 `message_id` 直接返回原冻结回执不重放；若模型与思考等级两步写入中第一步已生效而第二步失败或超时，落盘 `unknown` 并提示核对，不误称「未修改设置」，也不自动回滚或重放。
-- Antigravity 不提供 Codex 专属 `/fast` 档位与账号级剩余百分比额度桶，`/fast` 明确拒绝；`/agy status` 展示当前模型、思考等级、执行模式、账号档位、子进程运行／空闲／待机周期、空闲／忙碌与桥接排队数、上下文占用（如有）以及带复制按钮的 `sh` 代码块 `agy --conversation <uuid>`。
-- **0.2.1 子进程回收与临时覆盖重置边界**：`agy acp --stdio` 在 5 分钟空闲自动回收、40 分钟安全间隙轮换或 `/agy restart` 显式回收后退出进程；下次使用自动按需拉起并 `session/resume` 恢复同一对话上下文，但本机实测确认会话级临时 `/model set` 覆盖**不跨子进程持久化**，新进程将恢复为当前登录账号的默认模型配置，需要不同模型时可在新周期再用 `/model` 核对或 `/model set` 设置。
+- Antigravity 不提供 Codex 专属 `/model fast` 档位与账号级剩余百分比额度桶，`/model fast` 明确拒绝；`/agent` 展示当前模型、思考等级、执行模式、账号档位、子进程运行／空闲／待机周期、空闲／忙碌与桥接排队数、上下文占用（如有）以及带复制按钮的 `sh` 代码块 `agy --conversation <uuid>`。
+- **0.2.1 子进程回收与临时覆盖重置边界**：`agy acp --stdio` 在 5 分钟空闲自动回收、40 分钟安全间隙轮换或 `/agent restart`（原 `/agy restart`）显式回收后退出进程；下次使用自动按需拉起并 `session/resume` 恢复同一对话上下文，但本机实测确认会话级临时 `/model set` 覆盖**不跨子进程持久化**，新进程将恢复为当前登录账号的默认模型配置，需要不同模型时可在新周期再用 `/model` 核对或 `/model set` 设置。

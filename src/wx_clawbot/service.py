@@ -82,7 +82,7 @@ async def poll(controller, api, *, emit=None):
                     name = parse_command(message.text).name if not getattr(message, "content", ()) else "message"
                 except CommandError:
                     name = "invalid"
-                static = name in {"help", "projects", "status"} or name == "project" and parse_command(message.text).argument.strip() in {"", "list", "check"}
+                static = name in {"help", "status"} or name == "project" and parse_command(message.text).argument.strip() in {"", "list"}
                 urgent = name in {"stop", "approve", "deny", "answer"}
                 if not static and len(jobs) >= (40 if urgent else 32):
                     await controller.reply(message, "当前待处理命令已达上限，本条操作未接收，请稍后重试。", priority=0)

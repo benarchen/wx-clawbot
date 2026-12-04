@@ -40,7 +40,8 @@ class PerformanceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_result_wait_does_not_delay_other_thread_question(self):
         await self.select()
-        await self.command('/attach 1')
+        await self.controller.subscriptions.acquire(self.sessions[0].target, 'observer')
+        self.controller.routes.observer = self.sessions[0].target
         await self.command('synthetic result')
         task = (await self.state.tasks())[0]
         peer = Peer()
@@ -154,7 +155,8 @@ class PerformanceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_slow_unsubscribe_does_not_block_another_thread_event_retention(self):
         await self.select()
-        await self.command('/attach 1')
+        await self.controller.subscriptions.acquire(self.sessions[0].target, 'observer')
+        self.controller.routes.observer = self.sessions[0].target
         entered, release = asyncio.Event(), asyncio.Event()
         async def slow(_):
             entered.set()

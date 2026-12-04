@@ -85,8 +85,8 @@ class WriteTests(unittest.IsolatedAsyncioTestCase):
         for i,(text,updates,changes) in enumerate((
                 ('/model set new high',{'model':'new','effort':'high'},{'model':'new','reasoningEffort':'high'}),
                 ('/model set new medium',{'model':'new','effort':'medium'},{'model':'new','reasoningEffort':'medium'}),
-                ('/fast on',{'serviceTier':'fixture-priority'},{'serviceTier':'fixture-priority'}),
-                ('/fast off',{'serviceTier':'default'},{'serviceTier':'default'}))):
+                ('/model fast on',{'serviceTier':'fixture-priority'},{'serviceTier':'fixture-priority'}),
+                ('/model fast off',{'serviceTier':'default'},{'serviceTier':'default'}))):
             before=self.settings.copy();reply=await self.execute(text,str(i))
             self.assertIn('已确认',reply);self.assertIn('桌面并发',reply)
             self.assertEqual(self.mutations[-1],{'threadId':'owned',**updates})
@@ -187,12 +187,12 @@ class WriteTests(unittest.IsolatedAsyncioTestCase):
         for text in ('/model set nonexistent high','/model set old ultra'):
             with self.assertRaises(CommandError):await self.execute(text,text)
         self.settings['serviceTier']='unknown-tier'
-        with self.assertRaises(CommandError):await self.execute('/fast off','tier')
+        with self.assertRaises(CommandError):await self.execute('/model fast off','tier')
         self.assertFalse(self.mutations)
 
     async def test_source_reuse_with_different_operation_never_sends_again(self):
         await self.execute('/model set new high')
-        with self.assertRaises(CommandError):await self.execute('/fast on')
+        with self.assertRaises(CommandError):await self.execute('/model fast on')
         self.assertEqual(len(self.mutations),1)
 
     async def test_pre_send_settings_change_is_rejected_without_overwriting_desktop(self):

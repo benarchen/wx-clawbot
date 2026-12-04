@@ -233,13 +233,18 @@ class MarkdownRenderingTests(unittest.TestCase):
                 render_segments(raw)
 
     def test_help_only_groups_existing_commands_as_literal_copyable_text(self):
-        expected = ['projects', 'cd', 'new', 'sessions', 'focus', 'unfocus', 'send', 'attach', 'detach',
-                    'status', 'stop', 'approve', 'deny', 'answer']
+        expected = ['project', 'cd', 'new', 'sessions', 'focus', 'status', 'stop',
+                    'approve', 'deny', 'answer', 'model', 'agent', 'help']
         rendered = display_text(HELP)
         for command in expected:
-            self.assertEqual(rendered.count('`/' + command + ('`' if command in ['projects','unfocus','detach'] else ' ')), 1)
-        for title in ['项目与会话', '任务控制', '审批与追问']:
+            if command in {'project', 'model', 'agent', 'help'}:
+                self.assertIn('`/' + command + '`', rendered)
+            else:
+                self.assertEqual(rendered.count('`/' + command + ' '), 1)
+        for title in ['常用命令', '审批与追问', '模型与 Agent 控制', '帮助']:
             self.assertIn(title, rendered)
+        for removed in ('/attach', '/detach', '/send', '/projects', '/project add', '/project remove', '/codex', '/agy', '/fast', '/unfocus'):
+            self.assertNotIn(removed, rendered)
         self.assertNotIn('\u2028', rendered)
 
     def test_final_result_source_and_errors_stay_native_until_display(self):

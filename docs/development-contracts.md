@@ -38,7 +38,7 @@ PRJ01 自 0.1.11 新增注册服务与仅当前 UID 可访问的本地 IPC；桥
 | `agents.antigravity.AntigravityConnection` / `agents.antigravity_manager.AntigravityManager` | 零常驻 `standby`、单飞 `_lease()`、5 分钟空闲回收、40 分钟安全轮换、`recycle()`、`create_session`、`resume_session`、`submit_idle`、`cancel_turn`、`set_model_and_effort` | 通过 `agents.acp_rpc.StdioJsonRpc` 驱动 `agy acp --stdio`；`agents.antigravity_codec` 与 `agents.registry` 收口编解码与策略 |
 | `agents.queue.NativeQueue` | list、add、delete、request_interrupt | Codex 独立队列类，控制行为须准确确认；Antigravity 由桥接强制单会话 FIFO 串行排队 |
 | `controller.Controller / execution.Execution / execution_control` | prepare、execute、restore；submit、dispatch、reconcile、`handle_control` | 选择事务与执行／恢复／微信控制分工；外部结果不能由本地标记推导 |
-| `native_controls.NativeControls / control_journal.ControlJournal` | `/model`、`/fast`、`/codex status`、`/agy status`、`/agy restart`、`/agent status` 与私有意图持久化 | 双后端共用 `native-controls/` 短 lease 持久化意图，未知不重放 |
+| `native_controls.NativeControls / control_journal.ControlJournal` | `/model`（含 `list`／`set`／`fast`）、`/agent`、`/agent restart` 与私有意图持久化 | 双后端共用 `native-controls/` 短 lease 持久化意图，未知不重放 |
 | `runtime_state.RuntimeState` | task_intent、task_update、task_finish、claim_reply、finish_reply 等 | 同一有界工作执行器；SQL 和外部网络不混事务 |
 
 真实文件入口见[需求追溯](requirements-traceability.md)。原生 request ID 保留整数／字符串类型区别；墙钟用于持久化与显示，进程内期限同时使用单调时钟，不依靠本地时间猜双端先后。

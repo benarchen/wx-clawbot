@@ -150,40 +150,53 @@ class ProjectRuntimeTests(RegistryFixture, unittest.IsolatedAsyncioTestCase):
             await self.manager.execute('remove',name=name,request='empty-'+name)
         self.assertEqual(self.runtime.projects,())
         self.assertEqual(self.runtime.offline_controller().routes.projects,{})
-        await self.command('/project check');await self.command('/projects')
-        count=await self.state._call(lambda:self.state.db.execute("SELECT count(*) FROM outbox WHERE state='pending'").fetchone()[0])
-        self.assertGreater(count,0)
+        check = await self.manager.execute('check')
+        self.assertEqual(check['projects'], [])
+        # Recreate clean empty workspace view by checking readonly CLI list before re-adding
+        self.assertEqual((await self.manager.execute('list'))['projects'], [])
         await self.manager.execute('add',name='one',request='re-add-one')
         self.assertEqual(set(self.runtime.offline_controller().routes.projects),{'one'})
 
-    async def test_wechat_project_parser_applies_immediately_and_queries_are_pure(self):
+    async def test_wechat_project_parser_applies_immediately_and_syncs_workspace(self):
         await self.command('/project remove two')
         self.assertEqual(set(self.runtime.controller.routes.projects),{'one'})
+        # Local CLI list/check remain read-only when sync is not requested
         before=self.config.read_bytes()
-        for command in ('/project','/project list','/project check','/projects'):
-            await self.command(command)
+        await self.manager.execute('list')
+        await self.manager.execute('check')
         self.assertEqual(self.config.read_bytes(),before)
-        self.starter.start.assert_not_awaited();self.host.backend.launch.assert_not_awaited()
-        await self.command('/project add two')
+        # WeChat /project refreshes workspace_root and auto-registers directory two that still exists on disk
+        await self.command('/project')
         self.assertEqual(set(self.runtime.controller.routes.projects),{'one','two'})
+        # Subsequent /project with no filesystem changes does not rewrite config
+        synced=self.config.read_bytes()
+        await self.command('/project')
+        await self.command('/project list')
+        self.assertEqual(self.config.read_bytes(),synced)
+        self.starter.start.assert_not_awaited();self.host.backend.launch.assert_not_awaited()
 
     async def test_project_list_aliases_share_compact_rendering_and_check_keeps_details(self):
+        from wx_clawbot.commands import CommandError
+        from wx_clawbot.project_registry import describe
         before = self.config.read_bytes()
         routes = await self.state.load_routes()
-        for command in ('/project', '/project list', '/projects', '/project check'):
+        for command in ('/project', '/project list'):
             await self.command(command)
+        for deprecated in ('/projects', '/project check'):
+            with self.assertRaises(CommandError):
+                await self.command(deprecated)
         texts = await self.state._call(lambda: [r[0] for r in self.state.db.execute(
             'SELECT text FROM outbox ORDER BY created_at')])
-        self.assertEqual(len(texts), 4)
+        self.assertEqual(len(texts), 2)
         self.assertEqual(texts[0], texts[1])
-        self.assertEqual(texts[0], texts[2])
         self.assertIn('`one`', texts[0])
         self.assertIn('`two`', texts[0])
         self.assertEqual(texts[0].count(str(self.workspace)), 1)
         self.assertNotIn(str(self.a), texts[0])
-        self.assertIn(str(self.a), texts[3])
-        self.assertIn(str(self.b), texts[3])
-        self.assertIn('检查通过', texts[3])
+        check_text = describe(await self.manager.execute('check'))
+        self.assertIn(str(self.a), check_text)
+        self.assertIn(str(self.b), check_text)
+        self.assertIn('检查通过', check_text)
         self.assertEqual(self.config.read_bytes(), before)
         self.assertEqual(await self.state.load_routes(), routes)
         self.starter.start.assert_not_awaited()
@@ -359,10 +372,8 @@ class ProjectRuntimeTests(RegistryFixture, unittest.IsolatedAsyncioTestCase):
 
     async def test_receive_during_remove_commit_window_cannot_submit_to_removed_project(self):
         controller=self.runtime.controller;controller.native_ready=True
-        controller.routes.target=Target('one-session','one',self.a)
-        controller.engine=SimpleNamespace(submit=AsyncMock())
-        # Remove the input reference to test a genuinely overlapping one-shot send.
         controller.routes.target=None
+        controller.engine=SimpleNamespace(submit=AsyncMock())
         controller.routes.snapshot((Target('one-session','one',self.a),))
         original=self.manager.blockers; paused=asyncio.Event(); resume=asyncio.Event()
         async def delayed(alias):
@@ -370,8 +381,9 @@ class ProjectRuntimeTests(RegistryFixture, unittest.IsolatedAsyncioTestCase):
         with patch.object(self.manager,'blockers',side_effect=delayed):
             removal=asyncio.create_task(self.manager.execute('remove',name='one',request='remove-first'))
             await paused.wait()
-            work=controller.prepare(await self.receive('/send 1 fixture-task'))
+            work=controller.prepare(await self.receive('/focus 1'))
             resume.set();await removal;await work
+        self.assertIsNone(controller.routes.target)
         controller.engine.submit.assert_not_awaited()
         self.assertNotIn('one',controller.routes.projects)
 

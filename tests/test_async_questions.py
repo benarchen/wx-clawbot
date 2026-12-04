@@ -349,7 +349,8 @@ class AsyncQuestionTests(AsyncFixture):
                 'questions':[{'title':'desktop question','options':None}]}
         await self.engine.async_questions.register(thread,turn,item)
         self.assertEqual(await self.state.async_rows(active=True),[])
-        await self.command('/attach 2')
+        await self.controller.subscriptions.acquire(target, 'observer')
+        self.controller.routes.observer = target
         await self.engine.async_questions.register(thread,turn,item)
         self.assertEqual(len(await self.state.async_rows(active=True)),1)
 
@@ -371,8 +372,9 @@ class AsyncQuestionTests(AsyncFixture):
     async def test_same_item_in_two_projects_has_distinct_identity(self):
         from wx_clawbot.controller import target_record
         row = await self.question()
-        await self.command('/attach 1')
         session = self.sessions[0]
+        await self.controller.subscriptions.acquire(session.target, 'observer')
+        self.controller.routes.observer = session.target
         desktop = await self.state.external_task(target_record(session),self.turn,native_client_id='desktop-other-project')
         self.engine.turn_tasks[(session.binding.thread_id,self.turn)] = desktop['id']
         await self.engine.async_questions.register(session.binding.thread_id,self.turn,self.item)
@@ -469,7 +471,8 @@ class AsyncQuestionTests(AsyncFixture):
 
     async def test_external_recovery_does_not_adopt_auxiliary_answer_as_business(self):
         await self.select()
-        await self.command('/attach 2')
+        await self.controller.subscriptions.acquire(self.sessions[1].target, 'observer')
+        self.controller.routes.observer = self.sessions[1].target
         self.thread,self.turn=self.sessions[1].binding.thread_id,'external-question-turn'
         original={'type':'userMessage','clientId':'external-original'}
         await self.engine.event({'method':'item/started','params':{'threadId':self.thread,'turnId':self.turn,'item':original}})

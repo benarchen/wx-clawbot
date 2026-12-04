@@ -352,9 +352,9 @@ class PreIterationRemediationTests(RuntimeFixture):
                 self.assertEqual(runtime.agy_state, "standby")
                 self.assertIn(runtime.controller.routes.target.session_id, runtime.controller.catalog.sessions)
 
-                # /agy status works directly without needing /sessions
+                # /agent works directly without needing /sessions
                 before = len(await self.outbox_texts())
-                await self.send_wx(runtime.controller, "/agy status")
+                await self.send_wx(runtime.controller, "/agent")
                 replies = (await self.outbox_texts())[before:]
                 self.assertTrue(any("Antigravity" in r and "未绑定" not in r for r in replies), replies)
             finally:

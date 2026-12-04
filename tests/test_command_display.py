@@ -44,7 +44,7 @@ class CommandDisplayTests(unittest.IsolatedAsyncioTestCase):
         return ''.join(MarkdownIt().render(v) for v in display_segments(text))
 
     async def test_default_status_is_compact_and_has_no_debug_fields(self):
-        text = await self.execute('/codex status')
+        text = await self.execute('/agent')
         for value in ('思考等级：高（high）', 'Fast：未开启', '会话：空闲', '54%', '93%', '北京时间', 'phone-a'):
             self.assertIn(value, text)
         for value in ('totalTokens', 'token', 'turn ', '上下文上限', '服务档位', '原生状态', '原生队列', self.target.session_id):
@@ -58,9 +58,9 @@ class CommandDisplayTests(unittest.IsolatedAsyncioTestCase):
     async def test_busy_queue_and_unknown_never_look_idle_or_empty(self):
         self.native.inspect.return_value = {'status': {'type': 'active'}}
         self.queue.list.return_value = [{}, {}]
-        self.assertIn('会话：忙碌 · 等待 2 项任务', await self.execute('/codex status'))
+        self.assertIn('会话：忙碌 · 等待 2 项任务', await self.execute('/agent'))
         self.native.inspect.return_value = {'status': {}}
-        text = await self.execute('/codex status')
+        text = await self.execute('/agent')
         self.assertIn('会话：暂时无法确认', text)
         self.assertNotIn('会话：空闲', text)
 

@@ -279,7 +279,11 @@ class RegistryTests(RegistryFixture, unittest.TestCase):
     def test_parser_space_subcommands_compatibility_and_literal_arguments(self):
         self.assertEqual(parse_project('add "sample app" --alias sample-app'),{'action':'add','name':'sample app','alias':'sample-app'})
         self.assertEqual(parse_command('/project').name,'project')
-        self.assertEqual(parse_command('/projects').name,'projects')
+        with self.assertRaisesRegex(CommandError, '/project'):
+            parse_command('/projects')
+        with self.assertRaisesRegex(CommandError, 'wx-clawbot project check'):
+            parse_project('check')
+        self.assertEqual(parse_project('check --request req-1', local=True), {'action': 'check', 'request': 'req-1'})
         for text in ('init --root /tmp', 'add', 'remove', 'unknown', 'list extra', 'add a --alias b extra', 'add "bad'):
             with self.subTest(text=text),self.assertRaises(CommandError): parse_project(text)
 

@@ -4,9 +4,9 @@
 
 通过本人微信选择本机多个注册项目中的准确 Codex 或 Antigravity（`agy`）原生对话，提交任务、接收结果并处理交互的 macOS 单用户桥接工具。技术栈为 Python 3.14、`asyncio`、iTerm2 官方 SDK、Codex 原生协议、Antigravity `agy acp --stdio` 与标准库 SQLite。
 
-- 微信本人绑定、项目注册管理与多 Agent 会话路由（`/focus`、`/attach`、`/sessions`、`/unfocus`）；iTerm2 仅用于 Codex 可见创建与桌面操作。
+- 微信本人绑定、项目注册管理（`/project` 显式刷新自动双向同步）与多 Agent 会话路由（`/cd`、`/new`、`/sessions`、`/focus <序号|off>`）；iTerm2 仅用于 Codex 可见创建与桌面操作。
 - Codex 原生队列与 Antigravity 零常驻待机／按需单飞拉起／空闲与安全间隙回收，跨 Agent 共享仓库级占用互斥锁。
-- 文本与单张静态 JPEG／PNG 入站、同步审批／追问与异步追问补充、按选中会话生效的控制命令（`/model`、`/fast`、`/agy restart`、状态查询），以及独立非 editable 冻结制品托管。
+- 文本与单张静态 JPEG／PNG 入站、同步审批／追问与异步追问补充、按选中会话生效的控制命令（`/model`、`/model fast`、`/agent`、`/agent restart`、`/status`），以及独立非 editable 冻结制品托管。
 - 范围边界：单用户本机工具，不建 Web UI、云服务、多用户、群聊或多 Agent 编排；同消息图文、多图／其他媒体与图片结果回传不在当前范围。
 
 ## 核心目录结构
@@ -54,9 +54,9 @@ wx-clawbot/
 
 - **环境与依赖**：固定 macOS、Python 3.14（`>=3.14,<3.15`）、`.venv` 与完整哈希 `requirements.lock`（构建后端锁定 `setuptools==80.9.0`）；不放宽版本或绕过哈希锁，版本变更后在 `.venv` 刷新 editable 元数据，不手改 `egg-info`。
 - **标杆与禁区**：`docs/diagrams/` 的 SVG 仅由 `docs/architecture-design.md` 的 Mermaid 派生，禁止手改或嵌系统字体，改后重渲染并视觉核查；`docs/archive/` 与 `docs/reference/` 不作现行真源；`.codex-attachments/` 排除版本控制；自有代码／文档采用 MIT，新增依赖或变更分发前复核 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)（如 `iterm2` 为 GPLv2+）。
-- **路由、查询与订阅隔离**：普通消息只投微信明确选中且核验通过的原生会话，桌面焦点切换或关窗不自动改投、不凭标题／目录／时间猜会话；`/sessions` 为纯查询不改状态／不拉宿主，`/unfocus` 退焦，`/attach` 独立管理观察订阅。细则见 [身份契约](docs/native-session-identity.md) 与 [命令契约](docs/command-contract-proposal.md)。
+- **路由、查询与同步隔离**：普通消息只投微信明确选中且核验通过的原生会话，桌面焦点切换或关窗不自动改投、不凭标题／目录／时间猜会话；`/sessions` 为纯查询不改状态／不拉宿主，`/focus off`（`/uf`）退焦；`/project` 显式刷新才同步总目录第一层合法子目录，启动／重连不扫描。细则见 [身份契约](docs/native-session-identity.md) 与 [命令契约](docs/command-contract-proposal.md)。
 - **队列、占用与异步交互**：结果与仓库占用分离核验，超时／关窗／空队列不能单独解锁，异常走 `admission-release` 审计入口（不直接改库清锁）；桌面忙碌排队走专用入口；异步追问采用补充语义（非暂停或审批）。细则见 [桌面队列](docs/desktop-queue-contract.md) 与 [异步追问](docs/async-questions.md)。
-- **控制命令、宿主与多 Agent**：`/model`、`/fast` 仅作用于选中会话，拒绝时不转普通任务，账号额度与会话 token 分列（见 [控制契约](docs/native-controls.md)）；iTerm2 仅合法 `/cd`／`/new` 按需拉起且不写持久偏好；`agy acp --stdio` 零常驻待机／按需单飞／空闲与安全间隙回收，活跃任务与待审绝不误杀；launchd 仅管理本项目 Label，不托管 Codex／iTerm2。
+- **控制命令、宿主与多 Agent**：`/model`（含 `list`/`set`/`fast`）与 `/agent` 仅作用于选中会话，拒绝时不转普通任务，账号额度与会话 token 分列（见 [控制契约](docs/native-controls.md)）；iTerm2 仅合法 `/cd`／`/new` 按需拉起且不写持久偏好；`agy acp --stdio` 零常驻待机／按需单飞／空闲与安全间隙回收，活跃任务与待审绝不误杀；launchd 仅管理本项目 Label，不托管 Codex／iTerm2。
 - **项目管理、规则与文档同步**：注册仅维护已有目录关联且双端一致，取消注册不绕过占用保护（见 [项目管理](docs/project-management.md)）；项目规则采用[原生限制契约](docs/project-rules.md#已确认的原生限制契约)；迭代收尾按 [维护触发](docs/README.md#维护触发与核对) 同步消费者，区分设计、离线、真机与本机加载，保留 P／V 编号与被引用锚点。
 
 ## 项目红线

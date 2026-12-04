@@ -95,32 +95,32 @@ class SelectionNoticeTests(unittest.IsolatedAsyncioTestCase):
         await self.fresh_controller().restore()
         self.assertIn('项目目录已变化', (await self.notices())[0])
 
-    async def test_observer_only_failure_preserves_input_and_uses_attach(self):
+    async def test_legacy_observer_snapshot_is_silently_dropped_while_input_preserved(self):
         self.desktop_switch()
         await self.command('/sessions')
-        number = next(i for i, t in enumerate(self.controller.routes.list.targets, 1)
-                      if t != self.a)
-        await self.command('/attach ' + str(number))
+        other = next(t for t in self.controller.routes.list.targets if t != self.a)
+        snapshot = await self.state.load_routes()
+        snapshot['observer'] = {**snapshot['target'], 'session_id': other.session_id,
+                                'thread_id': 'thread-b', 'native_session_id': 'native-b'}
+        await self.state.save_routes(snapshot)
         self.threads['thread-b']['status'] = {'type': 'notLoaded'}
         self.agent.loaded_threads.return_value = frozenset({'thread-a'})
         controller = self.fresh_controller()
         await controller.restore()
-        text = (await self.notices())[0]
-        self.assertIn('观察订阅', text)
-        self.assertIn('/attach <序号>', text)
-        self.assertIn('输入目标保留', text)
-        self.assertNotIn('/focus', text)
+        self.assertEqual(await self.notices(), [])
         self.assertEqual(controller.routes.target, self.a)
         self.assertIsNone(controller.routes.observer)
 
-    async def test_two_roles_fail_in_one_notice_with_both_actions(self):
-        await self.command('/attach 1')
+    async def test_legacy_observer_and_target_loss_only_notifies_focus_action(self):
+        snapshot = await self.state.load_routes()
+        snapshot['observer'] = dict(snapshot['target'])
+        await self.state.save_routes(snapshot)
         self.agent.runtime_identity = (3, 4)
         await self.fresh_controller().restore()
         texts = await self.notices()
         self.assertEqual(len(texts), 1)
         self.assertIn('/focus <序号>', texts[0])
-        self.assertIn('/attach <序号>', texts[0])
+        self.assertNotIn('/attach', texts[0])
 
     async def test_subscription_failure_is_unconfirmed_not_unloaded(self):
         self.agent.observe_loaded.side_effect = RpcError(-32000, 'SECRET')

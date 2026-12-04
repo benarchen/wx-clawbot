@@ -32,8 +32,9 @@ class NativeGrammarTests(unittest.TestCase):
         cases = {'/model': ('model', 'get', ''), '/model list': ('model', 'list', ''),
                  '/model set auto/fixture': ('model', 'set', 'auto/fixture'),
                  '/model set auto/fixture high': ('model', 'set', 'auto/fixture'),
-                 '/fast': ('fast', 'get', ''), '/fast on': ('fast', 'on', ''),
-                 '/fast off': ('fast', 'off', ''), '/codex status': ('codex', 'status', '')}
+                 '/model fast': ('model', 'fast', 'get'), '/model fast on': ('model', 'fast', 'on'),
+                 '/model fast off': ('model', 'fast', 'off'), '/agent': ('agent', 'status', ''),
+                 '/agent restart': ('agent', 'restart', '')}
         for text, expected in cases.items():
             with self.subTest(text=text):
                 result = parse_command(text)
@@ -49,20 +50,22 @@ class NativeGrammarTests(unittest.TestCase):
                      '/model set $(touch BAD)', '/model set '+ 'a'*257,
                      '/model --reasoning=high extra', '/model --reasoning=high\nnext',
                      '/model ' + 'a'*257, '/model $(touch BAD)', '/model "name with spaces"',
-                     '/fast toggle', '/fast on off', '/codex help', '/codex', '/codex status extra',
+                     '/model fast toggle', '/model fast on off', '/fast', '/fast on',
+                     '/codex help', '/codex', '/codex status', '/agy status', '/agy restart',
+                     '/agent status', '/agent extra',
                      '/MODEL list', '/model list;whoami'):
             with self.subTest(text=text), self.assertRaises(CommandError):
                 parse_command(text)
 
     def test_help_native_section_remains_a_bridge_help_and_renders(self):
-        self.assertIn('**Agent 控制命令**', HELP)
+        self.assertIn('**模型与 Agent 控制**', HELP)
         for syntax in ('/model list', '/model set <模型名称> [推理强度]',
-                       '/fast on', '/fast off', '/codex status'):
+                       '/model fast [on|off]', '/agent', '/agent restart'):
             self.assertIn(syntax, HELP)
         self.assertNotIn('/codex help', HELP)
         rendered = ''.join(display_segments(HELP))
         self.assertNotIn('【二级标题】', rendered)
-        self.assertIn('<strong>Agent 控制命令</strong>', MarkdownIt().render(rendered))
+        self.assertIn('<strong>模型与 Agent 控制</strong>', MarkdownIt().render(rendered))
 
 
 class CatalogTests(unittest.IsolatedAsyncioTestCase):
@@ -190,7 +193,7 @@ class NativeQueryTests(unittest.IsolatedAsyncioTestCase):
         self.native.read_settings.assert_not_awaited();self.controller.catalog.require.assert_not_awaited()
 
     async def test_every_write_requires_stable_source_identity_before_native_requests(self):
-        for command in ('/model set other', '/model set other high', '/fast on', '/fast off'):
+        for command in ('/model set other', '/model set other high', '/model fast on', '/model fast off'):
             with self.subTest(command=command), self.assertRaisesRegex(CommandError, '未发送'):
                 await self.execute(command)
         self.native.rpc.request.assert_not_awaited();self.native.read_settings.assert_not_awaited()
@@ -226,7 +229,7 @@ class NativeQueryTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_missing_values_are_not_defaults_or_zero_usage(self):
         self.native.read_settings.return_value = {}
-        text = await self.execute('/codex status')
+        text = await self.execute('/agent')
         self.assertIn('模型：原生未提供', text)
         self.assertIn('思考等级：原生未提供', text)
         self.assertNotIn('服务档位', text)
@@ -242,18 +245,18 @@ class NativeQueryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((method,params,kwargs),('account/rateLimits/read',{'excludeResetCreditDetails':True},{'timeout':5}))
             return {'rateLimits':{'primary':{'usedPercent':86,'windowDurationMins':300}}}
         self.native.rpc.request.side_effect=read
-        text=await self.execute('/codex status')
+        text=await self.execute('/agent')
         self.assertNotIn('token',text)
         self.assertIn('非本会话专属',text)
         self.assertIn('5 小时：剩余 **14%**',text)
         self.native.rpc.request.reset_mock()
-        await self.execute('/model');await self.execute('/fast')
+        await self.execute('/model');await self.execute('/model fast')
         self.assertEqual([call.args[0] for call in self.native.rpc.request.call_args_list],['model/list'])
 
     async def test_fast_read_is_not_a_toggle_and_unsupported_is_explicit(self):
-        self.assertIn('未开启', await self.execute('/fast'))
+        self.assertIn('未开启', await self.execute('/model fast'))
         self.native.rpc.request.return_value = {'data': [dict(model(), serviceTiers=[])]}
-        self.assertIn('不支持', await self.execute('/fast'))
+        self.assertIn('不支持', await self.execute('/model fast'))
         self.assertEqual(self.native.read_settings.await_count, 2)
         self.assertTrue(all(call.args[0]=='model/list' for call in self.native.rpc.request.call_args_list))
 
@@ -264,14 +267,14 @@ class NativeQueryTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(self.thread,c.usage)
         c.event('thread/tokenUsage/updated', {'threadId': self.thread, 'turnId': 'turn-new', 'tokenUsage': token_value(10)})
         c.event('thread/tokenUsage/updated', {'threadId': self.thread, 'turnId': 'turn-new', 'tokenUsage': token_value(5)})
-        text = await self.execute('/codex status')
+        text = await self.execute('/agent')
         self.assertEqual(c.usage[self.thread]['usage']['total']['totalTokens'],10)
         self.assertEqual(c.usage[self.thread]['turn'],'turn-new')
         for hidden in ('token','totalTokens','turn-new','turn-old','上下文上限'):
             self.assertNotIn(hidden,text)
         self.assertNotIn('%',text)
         self.native.runtime_identity=(3,4)
-        self.assertNotIn('token',await self.execute('/codex status'))
+        self.assertNotIn('token',await self.execute('/agent'))
 
     async def test_invalid_usage_never_crashes_or_becomes_real_zero(self):
         for payload in (None,{}, {'last':{}},dict(token_value(),modelContextWindow=True)):

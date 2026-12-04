@@ -81,19 +81,27 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         await self.command("/sessions")
         await self.command("/focus 2")
 
-    async def test_focus_b_observe_a_and_detach_leave_frozen_execution_b(self):
+    async def observe(self, index):
+        target = self.sessions[index - 1].target
+        await self.controller.subscriptions.acquire(target, "observer")
+        self.controller.routes.observer = target
+
+    async def unobserve(self):
+        previous = self.controller.routes.observer
+        if previous is not None:
+            await self.controller.subscriptions.release(previous, "observer")
+        self.controller.routes.observer = None
+
+    async def test_focus_switch_and_unfocus_leave_frozen_execution_b(self):
         await self.select()
-        await self.command("/attach 1")
         self.assertEqual(self.controller.routes.target, self.sessions[1].target)
-        self.assertEqual(self.controller.routes.observer, self.sessions[0].target)
         work = self.controller.prepare(await self.incoming("task to B"))
-        await self.command("/detach")
         await self.command("/focus 1")
         await work
         task = (await self.state.tasks())[0]
         self.assertEqual(task["thread_id"], "thread-two")
         self.assertEqual(task["target"]["project_alias"], "two")
-        self.assertIsNone(self.controller.routes.observer)
+        self.assertEqual(self.controller.routes.target, self.sessions[0].target)
         self.assertTrue(self.controller.subscriptions.has(self.sessions[1].target, "task-" + task["id"]))
 
     async def test_hung_session_discovery_has_deadline_and_releases_selection(self):
@@ -112,7 +120,6 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_sessions_preserves_focused_and_managed_selection_and_all_leases_without_side_effects(self):
         await self.select()
-        await self.command("/attach 1")
         await self.command("original task")
         for mode in ("focused", "managed"):
             self.controller.routes.mode = mode
@@ -143,7 +150,6 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_empty_filtered_list_preserves_target_and_explicit_unfocus_only_releases_route(self):
         await self.select()
-        await self.command("/attach 2")
         await self.command("task retained")
         target = self.controller.routes.target
         self.catalog.discover.return_value = ()
@@ -153,9 +159,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         self.agent.unsubscribe.reset_mock()
         await self.command("/uf")
         self.assertIsNone(self.controller.routes.target)
-        self.assertEqual(self.controller.routes.observer, target)
         self.assertFalse(self.controller.subscriptions.has(target, "route"))
-        self.assertTrue(self.controller.subscriptions.has(target, "observer"))
         task = (await self.state.tasks())[0]
         self.assertTrue(self.controller.subscriptions.has(target, "task-" + task["id"]))
         self.agent.unsubscribe.assert_not_awaited()
@@ -249,7 +253,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
             await release.wait()
             return await queue_reply(*args, **kwargs)
         with patch.object(self.state, "queue_reply", side_effect=delayed):
-            work = asyncio.create_task(self.command("/unfocus"))
+            work = asyncio.create_task(self.command("/focus off"))
             await entered.wait()
             retire = asyncio.create_task(self.controller.retire())
             await asyncio.sleep(0)
@@ -290,24 +294,24 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         self.queue.add.assert_not_awaited()
         self.assertEqual((await self.state.tasks())[0]["state"], "failed")
 
-    async def test_rejected_new_subscription_keeps_original_observer_and_focus(self):
+    async def test_rejected_new_subscription_keeps_original_focus(self):
         await self.select()
-        await self.command("/attach 1")
-        # B already has route lease, so fail freshness before a reused subscription.
         self.catalog.require.side_effect = PermissionError("target unavailable")
-        await self.command("/attach 2")
-        self.assertEqual(self.controller.routes.observer, self.sessions[0].target)
+        await self.command("/focus 1")
         self.assertEqual(self.controller.routes.target, self.sessions[1].target)
+        self.assertTrue(self.controller.subscriptions.has(self.sessions[1].target, "route"))
 
-    async def test_failed_old_unsubscribe_does_not_commit_replacement_or_false_detach(self):
+    async def test_failed_old_unsubscribe_does_not_commit_replacement_or_false_unfocus(self):
         await self.select()
-        await self.command("/attach 1")
-        self.agent.unsubscribe.side_effect = OutcomeUnknown("lost unsubscribe ACK")
-        await self.command("/attach 2")
-        self.assertEqual(self.controller.routes.observer, self.sessions[0].target)
-        self.assertFalse(self.controller.subscriptions.has(self.sessions[1].target, "observer"))
-        await self.command("/detach")
-        self.assertEqual(self.controller.routes.observer, self.sessions[0].target)
+        async def fail_old(thread_id):
+            if thread_id == "thread-two":
+                raise OutcomeUnknown("lost unsubscribe ACK")
+        self.agent.unsubscribe.side_effect = fail_old
+        await self.command("/focus 1")
+        self.assertEqual(self.controller.routes.target, self.sessions[1].target)
+        self.assertFalse(self.controller.subscriptions.has(self.sessions[0].target, "route"))
+        await self.command("/focus off")
+        self.assertEqual(self.controller.routes.target, self.sessions[1].target)
 
     async def test_status_bypasses_an_in_progress_submission_and_unknown_never_resubmits(self):
         await self.select()
@@ -335,7 +339,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         await self.command("/sessions")
         self.controller.routes.clock = lambda: float("inf")
         with self.assertRaises(RouteError):
-            self.controller.prepare(await self.incoming("/send 1 task"))
+            self.controller.prepare(await self.incoming("/focus 1"))
         self.assertEqual(await self.state.tasks(), [])
 
     async def test_running_interrupt_waits_for_native_terminal_receipt(self):
@@ -377,7 +381,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_observation_does_not_replay_completion_without_a_new_start(self):
         await self.select()
-        await self.command("/attach 1")
+        await self.observe(1)
         before = await self.state.delivery_counts()
         turn = {"id": "historical-turn", "status": "completed", "items": [{"type": "agentMessage", "text": "old private output"}]}
         await self.engine.complete("thread-one", turn)
@@ -454,7 +458,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
 
     async def approval(self):
         await self.select()
-        await self.command("/attach 1")
+        await self.observe(1)
         await self.engine.event({"id": "native-request", "method": APPROVAL, "params": {
             "threadId": "thread-one", "turnId": "turn-a", "itemId": "item-a",
             "command": "fixture command", "availableDecisions": ["accept", "decline"]}})
@@ -475,7 +479,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_invalid_binding_preserves_subscribed_events_but_refuses_new_dispatch(self):
         await self.select()
-        await self.command("/attach 1")
+        await self.observe(1)
         self.catalog.require.reset_mock()
         self.catalog.require.side_effect = SessionUnbound("Original process cannot be verified")
         await self.engine.event({"method": "turn/started", "params": {
@@ -502,7 +506,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_detach_preserves_pending_interaction_until_native_resolution(self):
         broker, record = await self.approval()
-        await self.command("/detach")
+        await self.unobserve()
         self.assertIsNone(self.controller.routes.observer)
         self.agent.unsubscribe.assert_not_awaited()
         await self.command("/deny " + record.public_id)
@@ -565,7 +569,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_projects_reports_disappeared_directory_without_routing_or_native_actions(self):
         self.sessions[0].target.cwd.rename(self.root / "moved-one")
-        await self.command("/projects")
+        await self.command("/project")
         reply = await self.state.claim_reply()
         self.assertIn("`one` · ⚠️ 目录不可访问", reply["text"])
         self.assertIn("`two`", reply["text"])
@@ -648,18 +652,20 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.state.tasks(task_id=bridge['id']))['state'], 'queued')
         self.queue.add.assert_awaited_once()
 
-    async def test_restart_restores_independent_verified_targets_but_not_numeric_list(self):
+    async def test_restart_restores_verified_target_drops_legacy_observer_and_invalidates_numeric_list(self):
         await self.select()
-        await self.command("/attach 1")
+        snapshot = await self.state.load_routes()
+        snapshot["observer"] = dict(snapshot["target"])
+        await self.state.save_routes(snapshot)
         original = self.controller
         restored = Controller(tuple(original.routes.projects.values()), self.catalog, self.state,
                               original.starter, original.executable, original.codex_home)
         await restored.restore()
         self.assertEqual(restored.routes.target, self.sessions[1].target)
-        self.assertEqual(restored.routes.observer, self.sessions[0].target)
+        self.assertIsNone(restored.routes.observer)
         self.assertIsNone(restored.routes.list)
         with self.assertRaises(RouteError):
-            restored.prepare(await self.incoming("/send 1 obsolete index"))
+            restored.prepare(await self.incoming("/focus 1"))
         self.queue.add.assert_not_awaited()
 
     async def test_changed_endpoint_cannot_restore_old_target_or_submit(self):
@@ -677,7 +683,6 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_host_recovery_rebinds_only_same_native_identity_and_invalidates_numbers(self):
         await self.select()
-        await self.command("/attach 2")
         prior = self.sessions[1]
         prior.binding.runtime_identity = (1, 2)
         prior.binding.native_session_id = "native-two"
@@ -690,7 +695,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         self.catalog.discover.side_effect = refreshed
         await self.controller.recover_host()
         self.assertEqual(self.controller.routes.target, replacement.target)
-        self.assertEqual(self.controller.routes.observer, replacement.target)
+        self.assertIsNone(self.controller.routes.observer)
         self.assertIsNone(self.controller.routes.list)
         self.assertEqual(self.controller.last_managed[("two", prior.target.cwd)], replacement.target)
         self.agent.unsubscribe.assert_not_awaited()
@@ -714,22 +719,21 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.controller.routes.list)
         self.queue.add.assert_not_awaited()
 
-    async def test_host_recovery_missing_binding_keeps_passive_observer_without_route(self):
+    async def test_host_recovery_missing_binding_clears_target_and_legacy_observer(self):
         await self.select()
-        await self.command("/attach 2")
+        await self.observe(2)
         async def refreshed(*_):
             self.catalog.sessions = {}
             return ()
         self.catalog.discover.side_effect = refreshed
         await self.controller.recover_host()
         self.assertIsNone(self.controller.routes.target)
-        self.assertEqual(self.controller.routes.observer, self.sessions[1].target)
-        self.assertTrue(self.controller.subscriptions.has(self.sessions[1].target, "observer"))
-        self.agent.unsubscribe.assert_not_awaited()
+        self.assertIsNone(self.controller.routes.observer)
+        self.assertFalse(self.controller.subscriptions.has(self.sessions[1].target, "route"))
+        self.assertFalse(self.controller.subscriptions.has(self.sessions[1].target, "observer"))
 
     async def test_failed_route_commit_restores_previous_leases_and_never_acknowledges_change(self):
         await self.select()
-        await self.command("/attach 1")
         snapshot = await self.state.load_routes()
         counts = await self.state.delivery_counts()
         with patch.object(self.state, "save_routes", new=AsyncMock(side_effect=OSError("disk full"))):
@@ -738,7 +742,6 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.controller.routes.target, self.sessions[1].target)
         self.assertTrue(self.controller.subscriptions.has(self.sessions[1].target, "route"))
         self.assertFalse(self.controller.subscriptions.has(self.sessions[0].target, "route"))
-        self.assertTrue(self.controller.subscriptions.has(self.sessions[0].target, "observer"))
         self.assertEqual(await self.state.load_routes(), snapshot)
         self.assertEqual(await self.state.delivery_counts(), counts)
 
@@ -777,7 +780,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_expiry_stales_durable_request_and_releases_detached_subscription(self):
         broker, record = await self.approval()
-        await self.command("/detach")
+        await self.unobserve()
         broker.clock = lambda: record.deadline
         await self.engine.expire_interactions()
         self.assertEqual((await self.state.interaction_rows())[0]["state"], "stale")
@@ -787,7 +790,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_failed_request_persistence_cannot_publish_a_false_actionable_prompt(self):
         await self.select()
-        await self.command("/attach 1")
+        await self.observe(1)
         before = await self.state.delivery_counts()
         with patch.object(self.state, "record_interaction", new=AsyncMock(side_effect=OSError("disk full"))):
             with self.assertRaises(OSError):
@@ -1075,7 +1078,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         # Preserve the first still-pending record, while bounding old handled history.
         self.assertEqual(record.state, "pending")
         self.engine.observed_turns.add(("thread-one", "detached-mid-turn"))
-        await self.command("/detach")
+        await self.unobserve()
         await self.engine.prune_memory()
         self.assertEqual(len(broker.records), 65)
         self.assertEqual(len(self.engine.interaction_targets), 65)
@@ -1092,7 +1095,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
     async def desktop_start(self, *, observe=False):
         await self.select()
         if observe:
-            await self.command("/attach 2")
+            await self.observe(2)
         await self.engine.event({"method": "turn/started", "params": {"threadId": "thread-two", "turn": {"id": "desktop-turn"}}})
         await self.engine.event({"method": "item/started", "params": {"threadId": "thread-two", "turnId": "desktop-turn",
             "item": {"type": "userMessage", "clientId": "desktop-native-client"}}})
@@ -1186,7 +1189,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_oversized_native_approval_cannot_be_approved_from_truncated_text(self):
         await self.select()
-        await self.command("/attach 1")
+        await self.observe(1)
         await self.engine.event({"id": "large-request", "method": APPROVAL, "params": {
             "threadId": "thread-one", "turnId": "large-turn", "itemId": "large-item", "command": "x" * 8000}})
         record = next(iter(self.engine.brokers["thread-one"].records.values()))
@@ -1355,7 +1358,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         self.agent.server_version='0.167.0'
         self.agent.read_settings=AsyncMock()
         work=self.controller.prepare(await self.incoming('/model'))
-        await self.command('/unfocus')
+        await self.command('/focus off')
         await work
         self.agent.read_settings.assert_not_awaited()
         self.assertFalse(self.controller.project_reservations)

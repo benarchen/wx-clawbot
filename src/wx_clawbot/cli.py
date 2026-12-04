@@ -139,6 +139,7 @@ def main(argv: list[str] | None = None) -> int:
             action.add_argument("--request", default="")
         if action_name == "list":
             action.add_argument("--prune", action="store_true", help="自动撤销本机已删除且无活动占用的注册项目")
+            action.add_argument("--sync", action="store_true", help="自动同步总目录新增子目录并撤销已删除且无活动占用的注册项目")
     check = commands.add_parser("doctor", help="只读核对本机版本与项目配置")
     check.add_argument("--config", type=Path)
     check.add_argument("--iterm2", action="store_true", help="显式测试 iTerm2 API，可能触发脚本授权")
@@ -207,6 +208,8 @@ def main(argv: list[str] | None = None) -> int:
         params = {name: getattr(args, name) for name in ("name", "alias", "apply", "confirm", "request") if hasattr(args, name)}
         if getattr(args, "prune", False):
             params["prune"] = True
+        if getattr(args, "sync", False):
+            params["sync"] = True
         if args.project_action == "init":
             params["root"] = args.root
         try:

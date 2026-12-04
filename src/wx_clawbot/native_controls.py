@@ -209,7 +209,10 @@ class NativeControls:
 
     @staticmethod
     def is_write(command):
-        return command.name == 'model' and command.argument == 'set' or command.name == 'fast' and command.argument in {'on','off'}
+        return command.name == 'model' and (
+            command.argument == 'set'
+            or (command.argument == 'fast' and command.text in {'on', 'off'})
+        )
 
     def event(self, method, params):
         if not isinstance(params, dict):
@@ -289,11 +292,9 @@ class NativeControls:
             if target is not None and controller.routes.target != target:
                 raise CommandError('输入目标已变化，本条原生命令未执行。')
         validate()
-        if command.name == 'fast':
-            raise CommandError('当前为 Antigravity 会话，不支持 Codex 专属的 /fast 开关。')
-        if command.name == 'codex':
-            raise CommandError('当前选中的是 Antigravity 会话，请使用 /agy status 或 /agent status 查看状态。')
-        if command.name == 'agy' and command.argument == 'restart':
+        if command.name == 'model' and command.argument == 'fast':
+            raise CommandError('当前为 Antigravity 会话，不支持 Codex 专属的 /model fast 开关。')
+        if command.name == 'agent' and command.argument == 'restart':
             if agy is None or not hasattr(agy, 'recycle'):
                 raise CommandError('当前 Antigravity 运行时不支持独立子进程回收。')
             async with engine.admission_gate:
@@ -357,7 +358,7 @@ class NativeControls:
             '模型：' + (literal(model_val) if model_val else '原生未提供'),
             '思考等级：' + (reasoning_label(effort_val) if effort_val else '原生默认'),
         ]
-        if command.name in {'agy', 'agent'}:
+        if command.name == 'agent':
             if mode_val:
                 lines.append('执行模式：' + literal(mode_val))
             tier = settings.get('tier')
@@ -474,7 +475,7 @@ class NativeControls:
     @staticmethod
     def unknown_antigravity(target):
         return (f'设置结果待核对：{target.project_alias}｜{target.session_id}。\n'
-                '原请求不会重放或回滚；请先查询 /model 或 /agy status，再明确下达新命令。')
+                '原请求不会重放或回滚；请先查询 /model 或 /agent，再明确下达新命令。')
 
     async def execute(self, command, target, revision, *, message_id=None):
         controller, native = self.engine.controller, self.engine.native
@@ -491,9 +492,8 @@ class NativeControls:
                 raise
             except (ValueError, OSError, RpcError, KeyError, TypeError, TimeoutError) as exc:
                 raise CommandError('Antigravity 查询或设置未确认（' + type(exc).__name__ + '）；未重放，请核对状态。') from None
-        if command.name == 'agy':
-            raise CommandError('当前选中的是 Codex 会话，请使用 /codex status 或 /agent status 查看状态。')
-        effective_name = 'codex' if command.name == 'agent' else command.name
+        is_fast = command.name == 'model' and command.argument == 'fast'
+        effective_name = 'codex' if command.name == 'agent' else ('fast' if is_fast else command.name)
         expected = self.engine.verified_native()
         def validate():
             self.engine.verified_native(expected)
@@ -624,7 +624,7 @@ class NativeControls:
         current = models.get(before['model'])
         if current is None or any(k not in before for k in ('model','modelProvider','reasoningEffort','serviceTier')):
             raise CommandError('当前设置或模型目录缺失，未修改设置。')
-        if command.name == 'model':
+        if command.name == 'model' and command.argument == 'set':
             candidate = models.get(command.text)
             if candidate is None:
                 raise CommandError('模型名称不在当前目录，请用 /model list 核对。')
@@ -640,7 +640,7 @@ class NativeControls:
         fast = [v['id'] for v in current['tiers'] or [] if v['name'].casefold() == 'fast']
         if len(fast) != 1 or before['serviceTier'] not in {None,'default',*fast}:
             raise CommandError('Fast 不支持、信息缺失或当前为其他档位，未修改设置。')
-        tier=fast[0] if command.argument == 'on' else 'default'
+        tier=fast[0] if command.text == 'on' else 'default'
         return {'serviceTier':tier}, {'serviceTier':tier}
 
     async def write(self, command, target, validate, message_id, generation):
@@ -673,18 +673,19 @@ class NativeControls:
                     updates,changes = self.setting(command,before,models)
                     await self.idle(target,session)
                     validate()
+                    is_fast = command.name == 'model' and command.argument == 'fast'
                     payload = {'fingerprint':fingerprint,'target':{'session_id':target.session_id,
                         'project_alias':target.project_alias,'cwd':str(target.cwd),'thread_id':thread,
                         'native_session_id':session.binding.native_session_id,'runtime':list(native.runtime_identity)},
                         'before':before,'setting':updates,
-                        'reasoning_source':('model_default' if command.reasoning is None else 'explicit') if command.name=='model' else None}
+                        'reasoning_source':None if is_fast else ('model_default' if command.reasoning is None else 'explicit')}
                     record,created = journal.begin(message_id,payload)
                     if not created:
                         if record['fingerprint'] != fingerprint:raise CommandError('同一消息设置记录不匹配，未执行。')
                         return record.get('reply') or self.unknown(target)
                     header = target_description(target)+'\n\n'
-                    detail = ('Fast：'+('已开启' if command.argument=='on' else '未开启')+
-                              '\n\n仅确认设置，不代表实际提速或计费。' if command.name=='fast' else
+                    detail = ('Fast：'+('已开启' if command.text=='on' else '未开启')+
+                              '\n\n仅确认设置，不代表实际提速或计费。' if is_fast else
                               '模型：'+literal(changes['model'])+'\n\n思考等级：'+reasoning_label(changes['reasoningEffort'])+
                               (' · 模型默认' if command.reasoning is None else ''))
                     if all(before[k]==v for k,v in changes.items()):
@@ -736,4 +737,4 @@ class NativeControls:
     @staticmethod
     def unknown(target):
         return (f'设置结果待核对：{target.project_alias}｜{target.session_id}。\n'
-                '原请求不会重放或回滚；请先查询 /model、/fast 或 /codex status，再明确下达新命令。')
+                '原请求不会重放或回滚；请先查询 /model、/model fast 或 /agent，再明确下达新命令。')

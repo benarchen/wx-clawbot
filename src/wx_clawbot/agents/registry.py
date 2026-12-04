@@ -67,7 +67,7 @@ def resolve_control_agent(
     backend_ready: Callable[[str], bool] | None = None,
 ) -> str:
     """Resolve the target agent for native control commands in one place."""
-    if getattr(command, "name", None) == "agy" and getattr(command, "argument", None) == "restart":
+    if getattr(command, "name", None) == "agent" and getattr(command, "argument", None) == "restart":
         return "antigravity"
     explicit = getattr(command, "agent", None)
     if explicit is not None:

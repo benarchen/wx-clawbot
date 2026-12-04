@@ -216,11 +216,12 @@ class MultiAgentTests(RuntimeFixture):
         new_default = parse_command("/new 普通标题")
         self.assertEqual((new_default.name, new_default.argument, new_default.agent), ("new", "普通标题", None))
 
-        self.assertEqual(parse_command("/agy status").name, "agy")
-        self.assertEqual(parse_command("/agy restart").argument, "restart")
-        self.assertEqual(parse_command("/agent status").name, "agent")
-        with self.assertRaises(CommandError):
-            parse_command("/agy other")
+        self.assertEqual(parse_command("/agent").name, "agent")
+        self.assertEqual(parse_command("/agent").argument, "status")
+        self.assertEqual(parse_command("/agent restart").argument, "restart")
+        for legacy in ("/agy status", "/agy restart", "/agent status", "/agy other"):
+            with self.assertRaises(CommandError):
+                parse_command(legacy)
 
     def test_config_default_agent_and_project_store_preservation(self):
         cfg_path = self.root / "config.json"
@@ -283,9 +284,10 @@ class MultiAgentTests(RuntimeFixture):
         await self.send_wx(controller, "/new agy 第二会话")
         self.assertNotEqual(controller.routes.target.session_id, first_sid)
 
-        # /attach on Antigravity session is explicitly refused
+        # /attach was removed from WeChat commands
         await self.send_wx(controller, "/sessions")
-        await self.send_wx(controller, "/attach 1")
+        with self.assertRaises(CommandError):
+            await self.send_wx(controller, "/attach 1")
         self.assertIsNone(controller.routes.observer)
 
     async def test_default_agent_agy_and_fifo_queue_and_controls(self):
@@ -319,20 +321,17 @@ class MultiAgentTests(RuntimeFixture):
         await self.send_wx(controller, "/cd wx-clawbot")
         self.assertEqual(controller.routes.target.agent, "antigravity")
 
-        # Controls: /model, /model list, /model set, /agy status, /agent status, /fast refusal, /codex status refusal
+        # Controls: /model, /model list, /model set, /agent, /model fast refusal
         await self.send_wx(controller, "/model list")
         await self.send_wx(controller, "/model set gemini-3.8-flash low")
         await self.send_wx(controller, "/model")
-        await self.send_wx(controller, "/agy status")
-        await self.send_wx(controller, "/agent status")
-        await self.send_wx(controller, "/fast on")
-        await self.send_wx(controller, "/codex status")
+        await self.send_wx(controller, "/agent")
+        await self.send_wx(controller, "/model fast on")
         texts = await self.latest_outbox()
         self.assertTrue(any("Antigravity 可用模型" in t for t in texts))
         self.assertTrue(any("设置已确认" in t and "gemini-3.8-flash" in t for t in texts))
         self.assertTrue(any("Antigravity 状态" in t and "Google AI Pro" in t for t in texts))
-        self.assertTrue(any("不支持 Codex 专属的 /fast" in t for t in texts))
-        self.assertTrue(any("请使用 /agy status" in t for t in texts))
+        self.assertTrue(any("不支持 Codex 专属的 /model fast" in t for t in texts))
 
         # Submit two tasks back-to-back: 1st runs, 2nd waits in SQLite FIFO, busy /model set rejected
         await self.send_wx(controller, "FIRST_TASK")
@@ -558,8 +557,8 @@ class MultiAgentTests(RuntimeFixture):
         texts = await self.latest_outbox()
         self.assertIn("codex-fixture-model", texts[-1])
 
-        # 4. /agy status includes copyable fenced desktop handoff command
-        await self.send_wx(controller, "/agy status")
+        # 4. /agent includes copyable fenced desktop handoff command
+        await self.send_wx(controller, "/agent")
         texts = await self.latest_outbox()
         self.assertIn("```sh\nagy --conversation agy-sess-1\n```", texts[-1])
 
@@ -571,8 +570,8 @@ class MultiAgentTests(RuntimeFixture):
         self.assertIn("〔codex〕", texts[-1])
         self.assertNotIn("历史 0", texts[-1])
 
-        # 6. /unfocus then /model list agy still works via cached catalog
-        await self.send_wx(controller, "/unfocus")
+        # 6. /focus off then /model list agy still works via cached catalog
+        await self.send_wx(controller, "/focus off")
         await self.send_wx(controller, "/model list agy")
         texts = await self.latest_outbox()
         self.assertIn("Antigravity 可用模型", texts[-1])

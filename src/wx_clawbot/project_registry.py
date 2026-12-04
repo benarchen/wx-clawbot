@@ -283,35 +283,113 @@ class ProjectStore:
             return []
         return [p for p in current.projects if missing_directory(p.root)]
 
-    def plan_prune_missing(self, aliases, *, request="", skipped=()):
+    def discover_new_projects(self, *, pruned_aliases=()):
+        """Scan direct children of workspace_root for unregistered projects, only when workspace_root is healthy."""
         current = self.current()
-        target_set = set(aliases)
-        ordered = [p.alias for p in current.projects if p.alias in target_set]
-        if not ordered:
+        workspace = current.workspace_root
+        if workspace is None or not available(workspace):
+            return [], [], ""
+        pruned_set = set(pruned_aliases)
+        existing_aliases = {p.alias for p in current.projects if p.alias not in pruned_set}
+        existing_roots = {p.root for p in current.projects if p.alias not in pruned_set}
+        entries = []
+        try:
+            with os.scandir(workspace) as scan:
+                for item in scan:
+                    if len(entries) >= 1024:
+                        return [], [], "项目总目录超过 1024 个目录项，本次未自动扫描新增项目。"
+                    entries.append(item.name)
+        except (OSError, RuntimeError):
+            return [], [], "项目总目录扫描失败，本次未自动扫描新增项目。"
+        candidates, add_skipped = [], []
+        for name in sorted(entries):
+            # Exclude forbidden ranges and hidden dotfiles before following links or reading contents.
+            if forbidden(Path(name)) or name.startswith("."):
+                continue
+            path = workspace / name
+            try:
+                info = path.lstat()
+            except OSError:
+                continue
+            if not (stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode)):
+                continue
+            try:
+                real = direct_child(workspace, name)
+            except ProjectError:
+                continue
+            if real in existing_roots:
+                continue
+            if not valid_alias(name) or len(name) > 128:
+                add_skipped.append({"name": name, "reason": "目录名含不支持字符，如需接入请用 /project add --alias"})
+                continue
+            if name in existing_aliases:
+                add_skipped.append({"name": name, "reason": "别名已被其他项目占用，如需接入请用 /project add --alias"})
+                continue
+            candidates.append(Project(name, real))
+            existing_aliases.add(name)
+            existing_roots.add(real)
+        return candidates, add_skipped, ""
+
+    def plan_sync_workspace(self, added_projects=(), pruned_aliases=(), *, request="", prune_skipped=(),
+                            add_skipped=(), sync_warning=""):
+        current = self.current()
+        pruned_set = set(pruned_aliases)
+        ordered_pruned = [p.alias for p in current.projects if p.alias in pruned_set]
+        projects = [p for p in current.projects if p.alias not in pruned_set]
+        aliases, roots = {p.alias for p in projects}, {p.root for p in projects}
+        ordered_added = []
+        final_add_skipped = list(add_skipped)
+        for project in added_projects:
+            if project.root in roots or project.alias in aliases:
+                continue
+            if len(projects) >= 256:
+                final_add_skipped.append({"name": project.alias, "reason": "已达 256 项注册上限"})
+                continue
+            projects.append(project)
+            aliases.add(project.alias)
+            roots.add(project.root)
+            ordered_added.append(project.alias)
+        if not ordered_pruned and not ordered_added:
             result = {"status": "ok", "action": "list", "revision": current.revision,
                       "workspace_root": str(current.workspace_root) if current.workspace_root else None,
                       "projects": project_rows(current), "problems": []}
-            if skipped:
-                result["prune_skipped"] = list(skipped)
+            if prune_skipped:
+                result["prune_skipped"] = list(prune_skipped)
+            if final_add_skipped:
+                result["add_skipped"] = final_add_skipped
+            if sync_warning:
+                result["sync_warning"] = sync_warning
             return result, None
         request_identity(request)
         if current.workspace_root is None:
             raise ProjectError("请先初始化总目录后管理旧注册项。")
         existing_ids = {op["id"] for op in current.operations}
-        projects = [p for p in current.projects if p.alias not in target_set]
         revision = current.revision
         operations = list(current.operations)
-        prefix = request[:112]
-        for index, alias in enumerate(ordered):
-            op_id = prefix if len(ordered) == 1 else f"{prefix}-{index}"
+        prefix = request[:104]
+        total_ops = len(ordered_pruned) + (1 if ordered_added else 0)
+
+        def unique_op_id(base_id, tag):
+            op_id = base_id
             if op_id in existing_ids:
-                suffix = hashlib.sha256(f"{op_id}:{revision}:{alias}".encode()).hexdigest()[:8]
-                op_id = f"{prefix[:104]}-{index}-{suffix}"
+                suffix = hashlib.sha256(f"{op_id}:{revision}:{tag}".encode()).hexdigest()[:8]
+                op_id = f"{prefix[:96]}-{tag}-{suffix}"
             request_identity(op_id)
             existing_ids.add(op_id)
+            return op_id
+
+        for index, alias in enumerate(ordered_pruned):
+            base = prefix if total_ops == 1 else f"{prefix}-rm-{index}"
+            op_id = unique_op_id(base, f"rm{index}")
             mark = fingerprint({"action": "remove", "name": alias, "alias": "", "root": "", "apply": False, "confirm": ""})
             revision += 1
             operations.append({"id": op_id, "fingerprint": mark, "revision": revision, "removed": alias})
+        if ordered_added:
+            base = prefix if total_ops == 1 else f"{prefix}-add"
+            op_id = unique_op_id(base, "add")
+            mark = fingerprint({"action": "sync_add", "added": ordered_added})
+            revision += 1
+            operations.append({"id": op_id, "fingerprint": mark, "revision": revision, "removed": ""})
         operations = operations[-128:]
         payload = {"version": 1, "workspace_root": str(current.workspace_root), "revision": revision,
                    "projects": [{"alias": p.alias, "root": str(p.root)} for p in projects], "operations": operations}
@@ -320,10 +398,21 @@ class ProjectStore:
         result = {"status": "ok", "action": "list", "revision": revision,
                   "workspace_root": str(current.workspace_root),
                   "projects": [{"alias": p.alias, "root": str(p.root), "available": available(p.root)} for p in projects],
-                  "problems": [], "pruned": ordered}
-        if skipped:
-            result["prune_skipped"] = list(skipped)
+                  "problems": []}
+        if ordered_added:
+            result["added"] = ordered_added
+        if ordered_pruned:
+            result["pruned"] = ordered_pruned
+        if prune_skipped:
+            result["prune_skipped"] = list(prune_skipped)
+        if final_add_skipped:
+            result["add_skipped"] = final_add_skipped
+        if sync_warning:
+            result["sync_warning"] = sync_warning
         return result, payload
+
+    def plan_prune_missing(self, aliases, *, request="", skipped=()):
+        return self.plan_sync_workspace((), aliases, request=request, prune_skipped=skipped)
 
     def plan(self, action, *, name="", alias="", root="", apply=False, confirm="", request="", prune=False):
         current = self.current()
@@ -469,14 +558,25 @@ def project_list(result):
     sections.append("\n\n".join(items) if rows else "暂无已注册项目。")
     if rows:
         sections.append("使用 `/cd 项目名` 进入会话。")
+    added = result.get("added") or []
     pruned = result.get("pruned") or []
     skipped = result.get("prune_skipped") or []
+    add_skipped = result.get("add_skipped") or []
+    sync_warning = result.get("sync_warning") or ""
+    if added:
+        names = "、".join(f"`{a}`" for a in added)
+        sections.append(f"已自动注册 {len(added)} 个新增项目：{names}。")
     if pruned:
         names = "、".join(f"`{a}`" for a in pruned)
         sections.append(f"已自动撤销 {len(pruned)} 个本机已删除项目：{names}。")
     if skipped:
         details = "；".join(f"`{item['alias']}`（{'、'.join(item['reasons'])}）" for item in skipped)
         sections.append(f"另有 {len(skipped)} 个已删除项目因仍有活动占用暂未撤销：{details}。")
+    if add_skipped:
+        details = "；".join(f"`{item['name']}`（{item['reason']}）" for item in add_skipped)
+        sections.append(f"另有 {len(add_skipped)} 个新增目录未自动注册：{details}。")
+    if sync_warning:
+        sections.append(sync_warning)
     return "\n\n".join(sections)
 
 
@@ -548,10 +648,11 @@ class ProjectManager:
         return result
 
     async def execute(self, action, **kwargs):
-        prune = bool(action == "list" and kwargs.get("prune"))
+        sync = bool(action == "list" and kwargs.get("sync"))
+        prune = bool(action == "list" and (kwargs.get("prune") or sync))
         if self.failed:
             if action == "list":
-                prune = False
+                prune = sync = False
             elif action != "check":
                 raise ProjectError("注册状态尚未收敛，已停止新派发；请核对后重启。")
         async with self.gate:
@@ -560,9 +661,6 @@ class ProjectManager:
                     with private_lease(self.store.root / "project-edit.lock"):
                         if prune:
                             missing = self.store.missing_projects()
-                            if not missing:
-                                result, payload = self.store.plan("list")
-                                return result
                             prunable, skipped = [], []
                             for project in missing:
                                 blockers = await self.blockers(project.alias)
@@ -570,9 +668,22 @@ class ProjectManager:
                                     skipped.append({"alias": project.alias, "reasons": sorted(blockers)})
                                 else:
                                     prunable.append(project.alias)
-                            req = kwargs.get("request") or ("prj-prune-" + hashlib.sha256(
-                                f"{self.store.config.digest}:{'/'.join(prunable)}".encode()).hexdigest()[:24])
-                            result, payload = self.store.plan_prune_missing(prunable, request=req, skipped=skipped)
+                            if sync:
+                                added_candidates, add_skipped, sync_warning = self.store.discover_new_projects(
+                                    pruned_aliases=prunable
+                                )
+                            else:
+                                added_candidates, add_skipped, sync_warning = [], [], ""
+                            if not prunable and not added_candidates and not skipped and not add_skipped and not sync_warning:
+                                result, _ = self.store.plan("list")
+                                return result
+                            req = kwargs.get("request") or ("prj-sync-" + hashlib.sha256(
+                                f"{self.store.config.digest}:{'/'.join(prunable)}:{'/'.join(p.alias for p in added_candidates)}".encode()
+                            ).hexdigest()[:24])
+                            result, payload = self.store.plan_sync_workspace(
+                                added_candidates, prunable, request=req, prune_skipped=skipped,
+                                add_skipped=add_skipped, sync_warning=sync_warning,
+                            )
                             if payload is None:
                                 return result
                         else:

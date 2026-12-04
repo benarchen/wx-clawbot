@@ -79,7 +79,7 @@ async def handle_control(execution, command):
         else:
             delivery_line = f"回执：待发 {pending}，投递未知 {unknown}，历史拒绝 {rejected}。"
         async_q = await execution.async_questions.status()
-        return (f"**任务总览**\n\n输入会话：{describe(routes.target)}\n\n观察会话：{describe(routes.observer)}\n\n"
+        return (f"**任务总览**\n\n输入会话：{describe(routes.target)}\n\n"
                 + ("\n\n".join(active[:20]) or "暂无未结束任务。")
                 + ("\n\n" + "\n\n".join(interactions[:20]) if interactions else "")
                 + ("\n\n" + async_q if async_q else "")

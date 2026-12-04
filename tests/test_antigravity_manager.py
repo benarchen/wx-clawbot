@@ -331,7 +331,7 @@ class AntigravityManagerTests(RuntimeFixture):
         texts = await self.latest_outbox()
         self.assertIn("待机（按需启动，0 进程）", texts[-1])
 
-        await self.send_wx(controller, "/agy restart")
+        await self.send_wx(controller, "/agent restart")
         texts = await self.latest_outbox()
         self.assertIn("已处于待机状态", texts[-1])
         self.assertEqual(len(spawns), 0)
@@ -344,10 +344,10 @@ class AntigravityManagerTests(RuntimeFixture):
         texts = await self.latest_outbox()
         self.assertIn("运行中（已存活 3 分钟", texts[-1])
 
-        # 3. Start a long agy turn -> /agy restart MUST be rejected while busy
+        # 3. Start a long agy turn -> /agent restart MUST be rejected while busy
         await self.send_wx(controller, "HOLD_TURN")
         await asyncio.sleep(0.1)
-        await self.send_wx(controller, "/agy restart")
+        await self.send_wx(controller, "/agent restart")
         texts = await self.latest_outbox()
         self.assertIn("未重启子进程", texts[-1])
         self.assertTrue(manager.process_running)
@@ -359,13 +359,13 @@ class AntigravityManagerTests(RuntimeFixture):
                 break
             await asyncio.sleep(0.05)
 
-        # 4. Focus Codex session, then issue /agy restart -> succeeds without disturbing Codex focus!
+        # 4. Focus Codex session, then issue /agent restart -> succeeds without disturbing Codex focus!
         await self.send_wx(controller, "/sessions")
         codex_idx = next(i for i, t in enumerate(controller.routes.list.targets, 1) if t.agent == "codex")
         await self.send_wx(controller, f"/focus {codex_idx}")
         self.assertEqual(controller.routes.target.agent, "codex")
 
-        await self.send_wx(controller, "/agy restart")
+        await self.send_wx(controller, "/agent restart")
         texts = await self.latest_outbox()
         self.assertIn("已回收 Antigravity 子进程", texts[-1])
         self.assertEqual(manager.process_state, "standby")

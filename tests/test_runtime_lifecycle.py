@@ -83,7 +83,7 @@ class RuntimeLifecycleTests(RuntimeFixture):
         return await self.state._call(lambda: [row[0] for row in self.state.db.execute("SELECT text FROM outbox")])
 
     async def test_static_commands_work_without_host_or_native_and_never_launch(self):
-        for text in ("/help", "/projects", "/status"):
+        for text in ("/help", "/project", "/status"):
             await self.command(text)
         rows = await self.replies()
         self.assertEqual(len(rows), 3)
@@ -338,7 +338,7 @@ class ForegroundDegradedTests(RuntimeFixture):
         handled, refused = [], []
         async def work(text):
             name = parse_command(text).name
-            if name in {"help", "projects", "status"}:
+            if name in {"help", "project", "status"}:
                 handled.append(name)
                 return
             if name == "stop":
@@ -351,14 +351,14 @@ class ForegroundDegradedTests(RuntimeFixture):
             nonlocal count
             count += 1
             if count == 1:
-                texts = ["ordinary" for _ in range(35)] + ["/help", "/projects", "/status", "/stop task-id"]
+                texts = ["ordinary" for _ in range(35)] + ["/help", "/project", "/status", "/stop task-id"]
                 return {"ret": 0, "msgs": [message(i+100, text=text) for i, text in enumerate(texts)]}
             while "stop" not in handled:
                 await asyncio.sleep(0)
             raise StopRequested()
         with self.assertRaises(StopRequested):
             await asyncio.wait_for(poll(controller, SimpleNamespace(updates=updates)), .5)
-        self.assertEqual(handled, ["help", "projects", "status", "stop"])
+        self.assertEqual(handled, ["help", "project", "status", "stop"])
         self.assertEqual(len(refused), 3)
 
     async def test_serve_receives_and_handles_owner_commands_before_any_dependency_exists(self):
@@ -370,7 +370,7 @@ class ForegroundDegradedTests(RuntimeFixture):
             nonlocal received
             if not received:
                 received = True
-                return {"ret": 0, "msgs": [message(100, text="/help"), message(101, text="/projects")]}
+                return {"ret": 0, "msgs": [message(100, text="/help"), message(101, text="/project")]}
             await asyncio.Event().wait()
         async def stop_when_handled():
             while (await self.state.delivery_counts()).get("pending", 0) != 2:
