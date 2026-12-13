@@ -60,6 +60,8 @@ MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正
 
 ## 最近完成
 
+- 2026-12-14 00:40 `AGENTS.md` 规范重构与 Git 收尾：重组 [AGENTS.md](AGENTS.md) 章节层次（拆分工程环境与文档、微信路由与项目管理、队列／占用与宿主三节，并将标准收尾改为 4 阶段有序清单，保留 `#标准收尾` 锚点、一次授权语义与全部 5 条项目红线）；对照源码与契约校准 `/project` 及本机 CLI `project list --sync` 同步入口、`/model list` 的 Antigravity 无缓存聚焦条件，以及 `agy` 空闲／手动回收与最长存活时间安全间隙轮换边界。本次仅改动规范与进度文档，零运行时代码变更，按本人确认仅执行 Git 收尾，保持 `v0.2.5` 标签与本机 `0.2.5` 正式制品不变。
+
 - 2026-12-05 00:38 `0.2.5` 标准收尾完成：微信命令精简（21 -> 13 个主命令）与 `/project` 总目录自动双向同步提交 `9b9ba20` 已在 `dev` 提交、`main` 快进合并并固定 annotated tag `v0.2.5`（`a8d66cc8`），双分支与标签原子推送至 `origin` 并独立核验一致（既有 `v0.2.4` 等 tag 未动）；本机托管 `local.wx-clawbot` 正常停服（exit 0）并完成 13 表一致性备份后，切换至同一冻结制品 `0.2.5-ed743495eefd`（`source cf6c9bb045fd` / `wheel ed743495eefd`），0.967 秒启动恢复并稳定运行（PID `45655`、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程），9 注册项、11 份控制记录、170 条任务（2 条历史 `unknown`）及 987 条 Outbox 保持完整。[发布与运行](docs/validation/v025-command-simplification-and-project-sync-release.md)。
 
 - 2026-12-04 00:40 目录归档、`workflows/` 沉淀与 `AGENTS.md` 精简（仅 `dev` 本地提交）：将根目录 26 份历史 Goal 归档迁至 `docs/archive/goals/` 并同步 32 份文档共 61 处链接；24 个单元测试文件的临时目录统一收口至被忽略的测试根并清理 23 个历史空壳；新建 [workflows/](workflows/README.md) 沉淀[标准收尾](workflows/release-closeout.md)与[真实原生／真机验收](workflows/live-acceptance.md) SOP；精简 [AGENTS.md](AGENTS.md)（109 行 / 10.2 KB，保留 `#标准收尾` 锚点与全部红线）并同步 `docs/README.md`、`docs/development.md` 与 `scripts/check.py`（纳入 `workflows/` 校验、跳过 `docs/archive/` 旧链）。未修改 `src/wx_clawbot/` 运行时代码，未推远端、未合并 `main`、未发版或切换本机正式制品。
@@ -98,9 +100,9 @@ MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正
 
 - 2026-11-14 21:48 残留与原生验证 Git 收尾：19 文件提交 97a8f7e，main 正常快进，双分支原子推送及独立引用核验通过；已有 v0.1.12 标签／本机制品保持，结果文档单独归档。934 项与已测生命周期路径、约 2 GB 分类清理结论齐备。[记录](docs/validation/native-settings-lifecycle.md)。
 
-- 2026-11-14 21:44 0.169.0 原生生命周期收尾：保持订阅关闭 TUI、另一连接归档及 loaded／resume 间归档实测通过；归档后拒绝恢复、独立未加载／唯一启动 turn 及双终端清理核验。分类清理 32 个可重建目录，释放 1999.9 MiB；原始材料、精确制品与备份保留。随后 Git 交付已完成，实际引用见验证记录。[证据](docs/validation/native-settings-lifecycle.md)。
-
 ## 最近验证
+
+- 2026-12-14 00:40 `AGENTS.md` 重构离线文档与规范核验：完成多轮只读交叉审查及源码核对（`cli.py`、`native_controls.py`、`antigravity_manager.py` 与 `test_antigravity_manager.py`）；执行 `scripts/check.py` 的 `documents` 检查（本地路径、标题锚点与 ROADMAP 20 条上限）、`test_engineering_check.py` 定向单测、`git diff --check` 与公开隐私自检全部通过。仅文档与离线核验，零微信发送、零真实原生提交、零生产写入，未触碰 `v0.2.5` 标签或本机运行态。
 
 - 2026-12-05 00:38 `0.2.5` 正式发布与本机部署复核：离线 `scripts/check.py`（1102 项单测 / 55.84 秒、0 失败／0 跳过）及冻结包 `0.2.5-ed743495eefd` 隔离校验与 168 项核心复测全部通过；独立核对 `origin/dev`、`origin/main` 与 `origin/refs/tags/v0.2.5^{}` 均为 `9b9ba20`，既有 tag 未动；停服（exit 0）后 13 表一致性备份（`integrity_check=ok`、外键 0 异常）通过；切换 `0.2.5-ed743495eefd` 后 0.967 秒启动恢复并稳定运行（PID `45655`、`cwd` 指向新制品目录、`cli --version == 0.2.5`、`managed.json` 源码摘要 `cf6c9bb045fd` 精确一致、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程），9 注册项、11 份控制记录、170 条任务及 987 条 Outbox 完整保持；未发自动化微信消息，手机端实测留待本人操作。[发布与运行](docs/validation/v025-command-simplification-and-project-sync-release.md)。
 
@@ -139,5 +141,3 @@ MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正
 - 2026-11-15 07:50 0.1.14 发布运行复核：已提交包文件与冻结 manifest 精确一致，远端双分支及 annotated tag 解引用至 8b84d30；旧 tag 不动。实际 argv／cwd／manifest、managed 来源、非 editable 包及单消费者、host／native ready、账本完整性／外键通过；配置／凭据／全局配置、11 控制记录、12 注册项、2 历史 unknown、旧冻结业务行及原未聚焦上下文保持，无活动占用或待投递。[记录](docs/validation/session-notifications.md)。
 
 - 2026-11-15 07:47 0.1.14 收尾验收：同一冻结制品 977 项／50.256 秒及必需检查、隔离／兼容旧制品保护通过；0.169.0 专用原生、本人微信两条通知截图和四个自有终端清理通过，原未聚焦上下文、旧数据／冻结回执及配置保持。真实 daemon 换代未另行触发；完整源码／制品与公开内容审计无私有值匹配，Git 发布尚在收尾。[记录](docs/validation/session-notifications.md)。
-
-- 2026-11-15 07:09 标准收尾规范核对：AGENTS 的触发语、七步授权、限定指令优先及讨论／引用不触发，与开发／运维入口和既有验收、独立制品、数据保护边界语义核对通过；文档链接／锚点／记录数量及 git diff --check 通过。本轮仅修改规范和对应文档，未执行提交、合并、tag、推送或部署。
