@@ -4,9 +4,10 @@
 
 ## 当前阶段
 
-MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正式发布与本机日常运行均为独立非 editable **`0.2.5`**（SQLite `schema 6`、路由快照 `version 2`，`dev`／`main` 及 annotated `v0.2.5` 已同步，PID `45655`、`antigravity: standby`、0 个存活 `agy acp --stdio` 进程；切换时本机 iTerm2／Codex 未运行且未触碰）。这是一份进度快照，不代表每次读文档均实时探测服务。[0.2.5 验证与发布归档](docs/validation/v025-command-simplification-and-project-sync-release.md)。
+MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正式发布与本机日常运行均为独立非 editable **`0.2.6`**（SQLite `schema 6`、路由快照 `version 2`）。[0.2.6 单图核验与发布记录](docs/validation/codex-01774-image.md)。
 
-- **`0.2.5`（当前正式运行）**：精简微信端命令集（21 个主命令压缩为 13 个 + `/ss`、`/f`、`/uf`，合并 `/agent`、`/agent restart`、`/model fast` 与 `/focus <序号|off>`，彻底移除 `/attach`、`/detach`、`/send` 并保留历史 `observer` 快照兼容，移除 `/projects` 与微信端 `/project check` 并为迁移旧命令提供清晰指引，`/help` 隐藏 `/project add/remove`），同时使微信 `/project` 支持显式刷新总目录第一层自动双向同步（新增自动注册、已删受占用保护自动撤销、底部汇总提示，CLI 保持默认只读并新增 `--sync`）；1102 项离线门禁与冻结包 `0.2.5-ed743495eefd` 168 项隔离核心复测全部通过。
+- **`0.2.6`（当前正式运行）**：恢复新版 Codex 的单图输入，保留原有严格模式。原生单张 PNG 识图已通过，真实微信入站与手机实收未在本轮验证。
+- **`0.2.5`（历史正式版）**：精简微信端命令集（21 个主命令压缩为 13 个 + `/ss`、`/f`、`/uf`，合并 `/agent`、`/agent restart`、`/model fast` 与 `/focus <序号|off>`，彻底移除 `/attach`、`/detach`、`/send` 并保留历史 `observer` 快照兼容，移除 `/projects` 与微信端 `/project check` 并为迁移旧命令提供清晰指引，`/help` 隐藏 `/project add/remove`），同时使微信 `/project` 支持显式刷新总目录第一层自动双向同步（新增自动注册、已删受占用保护自动撤销、底部汇总提示，CLI 保持默认只读并新增 `--sync`）；1102 项离线门禁与冻结包 `0.2.5-ed743495eefd` 168 项隔离核心复测全部通过。
 - **`0.2.4`（历史正式版）**：为 `launch_blockers()` 增补失效目录／超时无活进程启动记录精准识别（`STALE_LAUNCH_TTL_SECONDS = 600` + `read_process()` 精确进程核验），解除陈年僵尸可见创建记录对项目撤销与 `/project` 自动清理的永久阻塞，同时严格保留活跃启动与活进程保护；1093 项离线门禁与冻结包 `0.2.4-21434118c7e4` 84 项隔离复测全部通过。
 - **`0.2.3`（稳定性与交互修复）**：根治 Codex 离线反复重建控制器引发的协程泄漏与 Antigravity 目标／`/sessions` 丢失、历史失效 `launches/*.json` 阻塞 Codex 恢复及 Codex 断连误报 `agy` 会话（3 项 P0）；新增 `runtime_discovery` 脱敏诊断分类、`/cd` 未就绪前置拦截与别名错误区分、微信 `/project` 刷新受占用保护自动撤销已删除目录与行内代码展示（CLI 默认只读并新增 `--prune`）、重构 `/status` 分层卡片并对齐 `agy` 短 ID 与首条任务自动标题。[0.2.3 归档](docs/validation/v023-runtime-stability-and-ux-release.md)。
 - **`0.2.2`（迭代前全面体检整改）**：根治 Antigravity 跨空闲回收／重启／崩溃复用失效 `InteractionBroker` 与 SQLite 唯一代次冲突（P0），修复 7 项生命周期／异常处理 P1 与 5 项 P2／精简项，重构 `AGENTS.md` 并对齐全部 23 份现行文档与 F02／F03 派生图。[0.2.2 归档](docs/validation/v022-pre-iteration-remediation-release.md)。
@@ -60,7 +61,7 @@ MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正
 
 ## 最近完成
 
-- 2026-12-14 11:22 IMG01 开发树已修复 Codex 新版单图误拦截，保留旧版名单与严格模式，从 `0.177.4` 起向前兼容至 `0.300.0` 之前的三段式正式版本。隔离原生单图验收通过；未验微信手机收发，未发布或切换正式制品。[核验记录](docs/validation/codex-01774-image.md)。
+- 2026-12-14 14:14 0.2.6 单图修复已随 `92e4d58` 发布，`v0.2.6` 固定在该提交。双分支与标签远端核对通过，本机完成一致性备份并切换至 `0.2.6-eff19976f3f7`，原生连接就绪。[0.2.6 单图核验与发布记录](docs/validation/codex-01774-image.md)。
 
 - 2026-12-14 00:40 `AGENTS.md` 规范重构与 Git 收尾：重组 [AGENTS.md](AGENTS.md) 章节层次（拆分工程环境与文档、微信路由与项目管理、队列／占用与宿主三节，并将标准收尾改为 4 阶段有序清单，保留 `#标准收尾` 锚点、一次授权语义与全部 5 条项目红线）；对照源码与契约校准 `/project` 及本机 CLI `project list --sync` 同步入口、`/model list` 的 Antigravity 无缓存聚焦条件，以及 `agy` 空闲／手动回收与最长存活时间安全间隙轮换边界。本次仅改动规范与进度文档，零运行时代码变更，按本人确认仅执行 Git 收尾，保持 `v0.2.5` 标签与本机 `0.2.5` 正式制品不变。
 
@@ -102,7 +103,7 @@ MVP 与多 Agent（Codex + Antigravity `agy`）基线已正式交付。最近正
 
 ## 最近验证
 
-- 2026-12-14 11:22 IMG01 单图兼容性核验：匹配 Codex `0.177.4` 二进制核对 8 份契约，97 项定向回归及 3 个合成场景通过。真实专用会话单张 PNG 仅入队一次，图片字节、随机数字、图形和最终回执均符合预期；空闲、空队列及专用进程退出已核对。微信入站与下载为合成数据，未投递。[记录](docs/validation/codex-01774-image.md)。
+- 2026-12-14 14:14 0.2.6 全量离线 1105 项、冻结包 109 项、隔离原生 PNG 识图与唯一入队通过。切换后核对独立制品、运行进程、消费者锁、schema 6、原目标及 212 条原任务和 1135 条原回执，2 条历史 unknown 保持。微信手机收发未验。[0.2.6 单图核验与发布记录](docs/validation/codex-01774-image.md)。
 
 - 2026-12-14 00:40 `AGENTS.md` 重构离线文档与规范核验：完成多轮只读交叉审查及源码核对（`cli.py`、`native_controls.py`、`antigravity_manager.py` 与 `test_antigravity_manager.py`）；执行 `scripts/check.py` 的 `documents` 检查（本地路径、标题锚点与 ROADMAP 20 条上限）、`test_engineering_check.py` 定向单测、`git diff --check` 与公开隐私自检全部通过。仅文档与离线核验，零微信发送、零真实原生提交、零生产写入，未触碰 `v0.2.5` 标签或本机运行态。
 
