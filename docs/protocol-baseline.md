@@ -1,6 +1,6 @@
 # 协议、依赖与兼容基线
 
-适用应用 0.2.2（Codex 原生协议 + Antigravity `agy acp --stdio`）。这里集中维护双后端版本／能力／证据范围，其他页面引用本表；实际部署进度只见 [ROADMAP](../ROADMAP.md)。CLI 版本、daemon 的 initialize 版本、应用版本、SQLite schema 和路由快照不是同一对象。Codex 自 0.1.17 起采用 SemVer 向前自适应准入（严格模式见下文），低于基线或超出上限的版本拒绝。
+当前开发树（Codex 原生协议 + Antigravity `agy acp --stdio`）。这里集中维护双后端版本／能力／证据范围，其他页面引用本表；实际部署进度只见 [ROADMAP](../ROADMAP.md)。CLI 版本、daemon 的 initialize 版本、应用版本、SQLite schema 和路由快照不是同一对象。Codex 自 0.1.17 起采用 SemVer 向前自适应准入（严格模式见下文），低于基线或超出上限的版本拒绝。
 
 ## 当前能力矩阵
 
@@ -14,10 +14,13 @@
 | 0.166.0 | 允许，[36 份比较](validation/codex-0166.json) | [HOST01](validation/host-lifecycle-recovery.md)、[ASK01](validation/async-questions.md)、[ENG01](validation/engineering-hardening.md)各自范围 | 开放；HOST01 2026-10-30 07:43／07:46 有原图唯一 turn 及本人收件，MD01 有单图真实任务 | 允许；原生反例、补充模式与手机证据见 ASK01，不承诺首答独占 |
 | 0.167.0 | 允许，[38 份比较](validation/codex-0167.json) | [真实冷启动](validation/iterm-cold-start-live.md)、[TGT01](validation/wechat-independent-target.md)、[TGT02](validation/native-session-no-footer.md)：各自身份、选择、创建、恢复范围；[0.1.6 发布](validation/codex-0167-release.md)后核心已交付 | 代码／schema 开放；新版图片手机整链路仍未验收，不借旧版通过填补 | 结构化入口不开放，专项动态验证未完成；核心同步协议准入不等于该能力开放 |
 | 0.169.0 | 0.1.12 代码准入，[43 份契约比较](validation/codex-0169.json)，准确 managed 生成 479 份；真实只读握手／目录／额度已过 | 专用 Controller 5 次设置／3 任务及清理、本人微信统一设置／Fast／额度／桌面采用／busy 拒绝／清理及最终展示实收通过；源码纳入 0.1.12，实际运行见 ROADMAP | 本版关闭；不据结构相近开放 | 0.1.15 开放，[异步专项](validation/async-questions-0169.md)完成精确协议比较、原生双题补充、本人微信自由文字闭环及清理；正式包仅版本元数据不同，[发布／加载](validation/async-questions-release.md)已核验，不扩写为选择项手机通过 |
+| 0.177.4 | 默认允许，严格模式拒绝连接 | 隔离可见会话单张 PNG 识图、唯一入队与结果回读通过 | 0.2.6 开放，见[单图核验](validation/codex-01774-image.md)；手机实收未验 | 沿用向前兼容策略 |
 
 表格表示实际覆盖，没有声称每个已允许版本都重跑全部动态关卡。0.167.0 新增的可选 requiredHumanApproval／humanCommand 未声明支持；音频等新增 schema 字段也不构成本项目能力。图片仍要求当前模型支持，不自动换模型或去图重试。
 
-维护源为 [CodexConnection](../src/wx_clawbot/agents/codex.py) 的 `SUPPORTED_SERVER_VERSIONS`／`image_input`、[NativeControls](../src/wx_clawbot/native_controls.py) 与 [AsyncQuestions](../src/wx_clawbot/async_questions.py) 的独立门禁。版本适配自 0.1.17 起采用 SemVer 向前自适应策略：以已验证版本为基线，对 `[0.169.0, 0.300.0)` 范围内的版本（如 `0.170.0+`）自动放行核心连接、NCM01 原生控制与结构化异步追问；**例外**：Codex `image_input` 门禁仍保持静态白名单 `{0.165.0, 0.166.0, 0.167.0}`（即 `0.169.0+` 默认关闭 Codex 图片输入）。设置环境变量 `WX_CLAWBOT_STRICT_NATIVE_VERSIONS=1` 可将全部三处门禁强制回退为静态白名单。协议结构不能推导服务端幂等、两端竞争、显示或手机送达。同步／异步区别见[交互契约](async-questions.md)。
+维护源为 [CodexConnection](../src/wx_clawbot/agents/codex.py) 的 `SUPPORTED_SERVER_VERSIONS`／`image_input`、[NativeControls](../src/wx_clawbot/native_controls.py) 与 [AsyncQuestions](../src/wx_clawbot/async_questions.py) 的独立门禁。版本适配自 0.1.17 起采用 SemVer 向前自适应策略：以已验证版本为基线，对 `[0.169.0, 0.300.0)` 范围内的版本（如 `0.170.0+`）自动放行核心连接、NCM01 原生控制与结构化异步追问。设置 `WX_CLAWBOT_STRICT_NATIVE_VERSIONS=1` 时，各能力退回各自静态白名单。
+
+Codex 图片单独判断。保留 `0.165.0`、`0.166.0`、`0.167.0`，0.2.6 另对通过核心握手的 `[0.177.4, 0.300.0)` 三段式正式版本开放。预发布、非规范版本和 `0.169.0` 至 `0.177.3` 未纳入图片扩展。协议结构不能推导服务端幂等、两端竞争、显示或手机送达。同步／异步区别见[交互契约](async-questions.md)。
 
 ## NCM01：原生命令独立门禁
 

@@ -8,9 +8,11 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
+from PIL import Image
 from websockets.asyncio.server import unix_serve
 
 from wx_clawbot.agents.codex import CodexConnection
+from wx_clawbot.agents.queue import NativeQueue
 
 
 class ConnectionTests(unittest.IsolatedAsyncioTestCase):
@@ -56,6 +58,12 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
                     result = {"data": self.list_rows, "nextCursor": None}
                 elif message["method"] == "thread/loaded/list":
                     result = self.loaded_page
+                elif message["method"] == "thread/queue/list":
+                    result = {"data": [], "nextCursor": None}
+                elif message["method"] == "thread/queue/add":
+                    result = {"queuedSubmission": {"id": "fixture-queue",
+                                                   "input": message["params"]["input"],
+                                                   "clientUserMessageId": message["params"]["clientUserMessageId"]}}
                 elif message["method"] == "turn/start":
                     result = {"turn": {"id": "fixture-turn", "status": "inProgress"}}
                 else:
@@ -131,6 +139,49 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(os.environ, {'WX_CLAWBOT_STRICT_NATIVE_VERSIONS': '1'}):
             with self.assertRaisesRegex(ValueError, "schema baseline"):
                 await CodexConnection.connect(self.socket)
+
+    async def test_01774_image_handshake_and_queue_payload(self):
+        self.server_version = "0.177.4"
+        project = Path(self.temp.name)
+        image = project / "fixture.png"
+        Image.new("RGB", (8, 8), "red").save(image)
+        connection = await CodexConnection.connect(self.socket)
+        self.addAsyncCleanup(connection.close)
+        self.assertTrue(connection.capabilities.image_input)
+        content = [{"type": "text", "text": "describe"}, {"type": "localImage", "path": str(image)}]
+        receipt = await NativeQueue(connection, "fixture-thread", project).add(
+            "describe", "fixture-client", input_items=content)
+        self.assertEqual(receipt, {"id": "fixture-queue", "clientUserMessageId": "fixture-client"})
+        self.assertEqual([r["params"] for r in self.requests if r["method"] == "thread/queue/add"],
+                         [{"threadId": "fixture-thread", "clientUserMessageId": "fixture-client", "input": content}])
+
+    async def test_image_forward_range_only_opens_stable_versions_from_01774(self):
+        for version, enabled in (("0.177.3", False), ("0.177.4-beta.1", False),
+                                 ("0.178.0", True), ("0.299.9", True),
+                                 ("0.178.0.1", False), ("0.178.0oops", False)):
+            with self.subTest(version=version):
+                self.server_version = version
+                connection = await CodexConnection.connect(self.socket)
+                try:
+                    self.assertEqual(connection.capabilities.image_input, enabled)
+                finally:
+                    await connection.close()
+        self.server_version = "0.300.0"
+        with self.assertRaisesRegex(ValueError, "schema baseline"):
+            await CodexConnection.connect(self.socket)
+
+    async def test_strict_image_policy_preserves_legacy_baseline(self):
+        with patch.dict(os.environ, {"WX_CLAWBOT_STRICT_NATIVE_VERSIONS": "1"}):
+            self.server_version = "0.177.4"
+            with self.assertRaisesRegex(ValueError, "schema baseline"):
+                await CodexConnection.connect(self.socket)
+            for version, enabled in (("0.167.0", True), ("0.169.0", False)):
+                self.server_version = version
+                connection = await CodexConnection.connect(self.socket)
+                try:
+                    self.assertEqual(connection.capabilities.image_input, enabled)
+                finally:
+                    await connection.close()
 
     async def test_verified_0165_handshake_and_read_do_not_submit_tasks(self):
         self.server_version = "0.165.0"

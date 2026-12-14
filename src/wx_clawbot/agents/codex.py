@@ -12,6 +12,7 @@ from .base import Capabilities, SubmissionReceipt, thread_is_loaded
 from .. import __version__
 
 SUPPORTED_SERVER_VERSIONS = frozenset({"0.163.0", "0.164.0", "0.165.0", "0.166.0", "0.167.0", "0.169.0"})
+IMAGE_SERVER_VERSIONS = frozenset({"0.165.0", "0.166.0", "0.167.0"})
 
 
 def parse_version(v: str) -> tuple[int, ...]:
@@ -41,6 +42,15 @@ def is_supported_server_version(v: str) -> bool:
         return False
     parsed = parse_version(v)
     return bool(parsed and parsed[0] == 0 and (0, 169, 0) <= parsed < (0, 300, 0))
+
+
+def _image_input_supported(server_version: str) -> bool:
+    # Called after core admission, which enforces strict mode and the upper bound.
+    if server_version in IMAGE_SERVER_VERSIONS:
+        return True
+    version = parse_version(server_version)
+    return (len(version) == 3 and version >= (0, 177, 4)
+            and server_version == ".".join(map(str, version)))
 
 
 class CodexConnection:
@@ -99,7 +109,7 @@ class CodexConnection:
             if not is_supported_server_version(server_version):
                 raise ValueError("Native version has no verified schema baseline")
             connection.server_version = server_version
-            connection.capabilities = replace(cls.capabilities, image_input=server_version in {"0.165.0", "0.166.0", "0.167.0"})
+            connection.capabilities = replace(cls.capabilities, image_input=_image_input_supported(server_version))
             connection.server_info = result
             connection._check_runtime()
             await connection.rpc.notify("initialized", {})
